@@ -55,6 +55,12 @@ Back: [[Mountain-map-index]]
 - **New:** around the picked spot (or the centre of the view) the day's sun path is drawn as a 3D arc with hour labels, a glowing sun at the slider time and a ray to the spot (yellow = in sun, grey = hidden by terrain, from the same skyline as the chart). Size follows the zoom (a third of the camera distance, 400 m - 6 km). Cesium's own sun glows brighter while the panel is on. `src/sunDome.ts`.
 - **Problem:** the arc and ray drawn as entity polylines sometimes never appeared (the ray never did); points and labels always did. **Fix:** arc, ray and horizon ring are dense dots in `PointPrimitiveCollection`s, drawn at once and always on top of the terrain.
 
+### 2026-11-30 (later): sky arc for low camera angles
+- **Problem:** from a low angle near the spot the dome folds onto itself (morning and afternoon halves overlap, the near side swings past the camera).
+- **Fix:** when the camera looks less than 30 deg down, the sun path is drawn in the sky as seen from the camera, 30 km out in the real sun directions and depth-tested, so ridges in view hide the parts behind them (like PeakFinder). Looking down keeps the dome. A note in the Sun panel says which view is on.
+- **Check:** 21 Dec, 12:00, from ~2600 m above Chamonix looking SSE: the arc rises over the ridge and disappears behind it; our sun ball sits exactly on Cesium's own rendered sun.
+- **Gotcha:** `camera.moveEnd` does not fire for `setView`, so the dome/sky switch is also checked after each rendered frame.
+
 ## Lessons
 - Public OSM-related servers are unreliable: always cache, retry, fall back, and show errors.
 - Test in a real browser: several bugs only appeared there.

@@ -3,13 +3,18 @@ import { sunMargin, type Skyline } from './horizon';
 import { sunPosition } from './sunCalc';
 
 /*
- * 3D sun-path dome: the day's sun path as an arc around a spot, hour marks, a glowing sun at the slider time and
- * a ray from the sun to the spot (yellow = in sun, grey = hidden by terrain). Drawn on top of the terrain.
+ * The day's sun path in 3D, in one of two forms:
+ * - 'dome' (camera looking down): an arc around the spot with hour marks, a glowing sun at the slider time and a
+ *   ray to the spot (yellow = in sun, grey = hidden by terrain). Drawn on top of the terrain.
+ * - 'sky' (camera looking towards the horizon): the sun path as seen from the camera, placed far away in the real
+ *   sun directions, so the mountains in view hide the parts behind ridges (depth-tested).
  */
 
+export type DomeMode = 'dome' | 'sky';
 export interface DomeState {
-  center: { lon: number; lat: number; h: number };
-  sky?: Skyline; // with a picked spot: visibility from the real skyline; otherwise sun above the flat horizon
+  mode: DomeMode;
+  center: { lon: number; lat: number; h: number }; // dome: the spot; sky: the camera
+  sky?: Skyline; // dome with a picked spot: visibility from the real skyline; otherwise flat horizon
   dayStart: Date; dayEnd: Date; now: Date;
   radius: number; // metres
 }
@@ -29,18 +34,20 @@ function sunImage(): string {
 
 export function createSunDome(viewer: Cesium.Viewer) {
   const pathEntities: Cesium.Entity[] = [];
-  // Arc, ring and ray are dense dots in point collections: drawn at once and always on top of the terrain.
-  // (Entity polylines are built in the background and sometimes did not appear at all in testing.)
+  // Arc, ring and ray are dense dots in point collections: drawn at once. (Entity polylines are built in the
+  // background and sometimes did not appear at all in testing.)
   const pathDots = viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection());
   const rayDots = viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection());
-  const ON_TOP = Number.POSITIVE_INFINITY;
   const img = sunImage();
   let ball: Cesium.Entity | undefined;
   let state: DomeState | undefined;
   let pathKey = '';
 
+  /** Dome: always on top. Sky: depth-tested, so ridges in front hide the path behind them. */
+  const depth = (s: DomeState) => (s.mode === 'dome' ? Number.POSITIVE_INFINITY : 0);
   const visible = (s: DomeState, t: Date) =>
-    s.sky ? sunMargin(s.sky, t, s.center.lat, s.center.lon) > 0 : sunPosition(t, s.center.lat, s.center.lon).altitude > -0.833;
+    s.mode === 'sky' ? true
+      : s.sky ? sunMargin(s.sky, t, s.center.lat, s.center.lon) > 0 : sunPosition(t, s.center.lat, s.center.lon).altitude > -0.833;
 
   /** World position for a sun direction, `r` metres from the centre. */
   function at(s: DomeState, az: number, alt: number, r = s.radius): Cesium.Cartesian3 {
@@ -50,33 +57,36 @@ export function createSunDome(viewer: Cesium.Viewer) {
     return Cesium.Matrix4.multiplyByPoint(frame, local, new Cesium.Cartesian3());
   }
 
-  const dot = (c: Cesium.PointPrimitiveCollection, position: Cesium.Cartesian3, color: Cesium.Color, pixelSize: number) =>
-    c.add({ position, color, pixelSize, disableDepthTestDistance: ON_TOP });
+  const dot = (s: DomeState, c: Cesium.PointPrimitiveCollection, position: Cesium.Cartesian3, color: Cesium.Color, pixelSize: number) =>
+    c.add({ position, color, pixelSize, disableDepthTestDistance: depth(s) });
 
   function clearPath() { for (const e of pathEntities) viewer.entities.remove(e); pathEntities.length = 0; pathDots.removeAll(); }
 
   function drawPath(s: DomeState) {
     clearPath();
-    // Sun path every 2 minutes while above the horizon: yellow where the spot is in sun, grey where it is hidden.
-    for (let t = s.dayStart.getTime(); t <= s.dayEnd.getTime(); t += 120000) {
+    const sky = s.mode === 'sky';
+    // Sun path every 2 minutes while above the horizon (every minute in the sky: it is much larger on screen).
+    const step = sky ? 60000 : 120000;
+    for (let t = s.dayStart.getTime(); t <= s.dayEnd.getTime(); t += step) {
       const d = new Date(t);
       const p = sunPosition(d, s.center.lat, s.center.lon);
       if (p.altitude < 0) continue;
       const v = visible(s, d), pos = at(s, p.azimuth, p.altitude);
-      dot(pathDots, pos, v ? SUN : HIDDEN, v ? 4 : 3);
+      dot(s, pathDots, pos, v ? SUN : HIDDEN, sky ? 5 : v ? 4 : 3);
       if (d.getMinutes() === 0) {
         pathEntities.push(viewer.entities.add({
           position: pos,
-          point: { pixelSize: 5, color: v ? SUN : HIDDEN, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+          point: { pixelSize: sky ? 7 : 5, color: v ? SUN : HIDDEN, disableDepthTestDistance: depth(s) },
           label: {
-            text: String(d.getHours()), font: '12px system-ui', fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3,
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -12), disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            text: sky ? `${d.getHours()}:00` : String(d.getHours()), font: sky ? '13px system-ui' : '12px system-ui',
+            fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -14), disableDepthTestDistance: depth(s),
           },
         }));
       }
     }
-    // Horizon ring (faint) so the arc has a visual base.
-    for (let az = 0; az < 360; az += 2) dot(pathDots, at(s, az, 0), Cesium.Color.WHITE.withAlpha(0.35), 2);
+    // Horizon ring (faint): around the spot in the dome; at eye level in the sky.
+    for (let az = 0; az < 360; az += sky ? 0.5 : 2) dot(s, pathDots, at(s, az, 0), Cesium.Color.WHITE.withAlpha(0.35), 2);
   }
 
   function clearSun() {
@@ -90,21 +100,22 @@ export function createSunDome(viewer: Cesium.Viewer) {
     if (p.altitude < -1) return; // night: no sun to show
     const v = visible(s, s.now);
     const pos = at(s, p.azimuth, Math.max(0, p.altitude));
+    const size = s.mode === 'sky' ? 64 : v ? 44 : 30;
     ball = viewer.entities.add({
       position: pos,
-      billboard: { image: img, width: v ? 44 : 30, height: v ? 44 : 30, color: v ? Cesium.Color.WHITE : Cesium.Color.WHITE.withAlpha(0.5), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+      billboard: { image: img, width: size, height: size, color: v ? Cesium.Color.WHITE : Cesium.Color.WHITE.withAlpha(0.5), disableDepthTestDistance: depth(s) },
     });
-    // Ray from the sun to the spot.
+    if (s.mode === 'sky') return; // no spot to point at
     const base = Cesium.Cartesian3.fromDegrees(s.center.lon, s.center.lat, s.center.h);
-    for (let i = 1; i < 40; i++) dot(rayDots, Cesium.Cartesian3.lerp(pos, base, i / 40, new Cesium.Cartesian3()), v ? SUN : HIDDEN, v ? 3 : 2);
-    dot(rayDots, base, v ? SUN : HIDDEN, 8);
+    for (let i = 1; i < 40; i++) dot(s, rayDots, Cesium.Cartesian3.lerp(pos, base, i / 40, new Cesium.Cartesian3()), v ? SUN : HIDDEN, v ? 3 : 2);
+    dot(s, rayDots, base, v ? SUN : HIDDEN, 8);
   }
 
   return {
     update(s?: DomeState) {
       state = s;
       if (!s) { clearPath(); clearSun(); pathKey = ''; viewer.scene.requestRender(); return; }
-      const key = `${s.center.lon},${s.center.lat},${s.radius},${s.dayStart.getTime()},${s.sky ? s.sky.length : 0}`;
+      const key = `${s.mode},${s.center.lon},${s.center.lat},${s.center.h},${s.radius},${s.dayStart.getTime()},${s.sky ? s.sky.length : 0}`;
       if (key !== pathKey) { drawPath(s); pathKey = key; }
       drawSun(s);
       viewer.scene.requestRender();

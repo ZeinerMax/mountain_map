@@ -18,6 +18,8 @@ const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.g
 
 // Skyline sampling: every 2 deg out to 30 km, terrain level coarser with distance to keep tile loads low.
 const AZ_STEP = 2, MAX_DIST = 30000, MIN_DIST = 30, N_DIST = 45, EYE = 1.7;
+// 3D sun path: sky view when the camera looks less than this far down; sky arc distance.
+const SKY_PITCH_DEG = 30, SKY_RADIUS_M = 30000;
 const levelFor = (d: number) => (d <= 3000 ? 14 : d <= 10000 ? 12 : 10);
 
 let picking = false;
@@ -120,23 +122,42 @@ export function initSun(ctx: MapCtx) {
     const k = Cesium.Cartographic.fromCartesian(g);
     viewCenter = { lon: Cesium.Math.toDegrees(k.longitude), lat: Cesium.Math.toDegrees(k.latitude), h: k.height };
   }
+  const modeNote = $('domeMode');
   function refreshDome() {
-    if (!toggle.checked && !spot) { dome.update(undefined); return; }
+    if (!toggle.checked && !spot) { dome.update(undefined); modeNote.textContent = ''; return; }
+    const dayEnd = localDayStart(new Date(day.getTime() + 36 * 3600000));
+    // Looking towards the horizon: the sun path in the sky as seen from the camera, 30 km out, so ridges in view
+    // hide the parts behind them. Looking down: the dome around the spot (a dome seen edge-on folds onto itself).
+    if (viewer.camera.pitch > Cesium.Math.toRadians(-SKY_PITCH_DEG)) {
+      const c = viewer.camera.positionCartographic;
+      dome.update({
+        mode: 'sky', center: { lon: Cesium.Math.toDegrees(c.longitude), lat: Cesium.Math.toDegrees(c.latitude), h: c.height },
+        radius: SKY_RADIUS_M, now: time(), dayStart: day, dayEnd,
+      });
+      modeNote.textContent = 'Sun path in the sky as seen from the camera (tilt the view down for the dome around the spot).';
+      return;
+    }
     if (!spot && !viewCenter) updateViewCenter();
     const center = spot ? { lon: spot.lon, lat: spot.lat, h: spot.ground } : viewCenter;
-    if (!center) { dome.update(undefined); return; }
+    if (!center) { dome.update(undefined); modeNote.textContent = ''; return; }
     // Size follows the zoom: about a third of the camera distance, 400 m to 6 km.
     const dist = Cesium.Cartesian3.distance(viewer.camera.positionWC, Cesium.Cartesian3.fromDegrees(center.lon, center.lat, center.h));
     const radius = Math.round(Math.min(6000, Math.max(400, dist * 0.3)) / 100) * 100;
-    dome.update({
-      center, sky: spot?.sky, radius, now: time(),
-      dayStart: day, dayEnd: localDayStart(new Date(day.getTime() + 36 * 3600000)),
-    });
+    dome.update({ mode: 'dome', center, sky: spot?.sky, radius, now: time(), dayStart: day, dayEnd });
+    modeNote.textContent = `Sun path around the ${spot ? 'spot' : 'view centre'} (tilt the view towards the horizon to see it in the sky).`;
   }
   viewer.camera.moveEnd.addEventListener(() => {
     if (!toggle.checked && !spot) return;
     if (!spot) updateViewCenter();
     refreshDome();
+  });
+  // moveEnd does not fire for every camera change (e.g. setView), so also switch dome <-> sky when the view angle
+  // crosses the threshold (checked after each frame; cheap).
+  viewer.scene.postRender.addEventListener(() => {
+    const st = dome.state;
+    if (!st) return;
+    const want = viewer.camera.pitch > Cesium.Math.toRadians(-SKY_PITCH_DEG) ? 'sky' : 'dome';
+    if (want !== st.mode) { if (want === 'dome' && !spot) updateViewCenter(); refreshDome(); }
   });
 
   /* ---------- play ---------- */

@@ -28,7 +28,7 @@ CesiumJS + Vite + TypeScript, no UI framework. Cesium natively loads quantized-m
 | `routes.ts` | draw/edit/delete routes, snap to trails, undo (button + Ctrl+Z), GPX waypoint markers, stats, GPX import/export UI, localStorage |
 | `sun.ts` | Sun panel: date/time slider -> Cesium clock, lighting + terrain shadows, "Pick spot" (terrain skyline sampling) |
 | `sunCalc.ts`, `horizon.ts` | sun position + textbook sunrise/sunset; skyline angles (curvature, refraction) and periods of direct sun |
-| `sunDome.ts` | 3D sun-path dome: arc with hours, sun ball, ray to the spot |
+| `sunDome.ts` | 3D sun path: dome around the spot (looking down) or sky arc from the camera (looking towards the horizon) |
 | `skylineChart.ts` | skyline chart with the day's sun path |
 | `router.ts` | BRouter client for snap to trails (one request per stretch, 15 s timeout, in-memory cache) |
 | `routeData.ts` | route/waypoint/leg types, leg split/merge/join, validation of saved routes, compact serialisation |
@@ -165,3 +165,9 @@ Notes for resuming: `obsidian/`, `CLAUDE.md`.
 ### 2026-11-30 (later): 3D sun-path dome
 - **New:** around the picked spot (or the centre of the view) the day's sun path is drawn as a 3D arc with hour labels, a glowing sun at the slider time and a ray to the spot (yellow = in sun, grey = hidden by terrain, from the same skyline as the chart). Size follows the zoom (a third of the camera distance, 400 m - 6 km). Cesium's own sun glows brighter while the panel is on. `src/sunDome.ts`.
 - **Problem:** the arc and ray drawn as entity polylines sometimes never appeared (the ray never did); points and labels always did. **Fix:** arc, ray and horizon ring are dense dots in `PointPrimitiveCollection`s, drawn at once and always on top of the terrain.
+
+### 2026-11-30 (later): sky arc for low camera angles
+- **Problem:** from a low angle near the spot the dome folds onto itself (morning and afternoon halves overlap, the near side swings past the camera).
+- **Fix:** when the camera looks less than 30 deg down, the sun path is drawn in the sky as seen from the camera, 30 km out in the real sun directions and depth-tested, so ridges in view hide the parts behind them (like PeakFinder). Looking down keeps the dome. A note in the Sun panel says which view is on.
+- **Check:** 21 Dec, 12:00, from ~2600 m above Chamonix looking SSE: the arc rises over the ridge and disappears behind it; our sun ball sits exactly on Cesium's own rendered sun.
+- **Gotcha:** `camera.moveEnd` does not fire for `setView`, so the dome/sky switch is also checked after each rendered frame.
