@@ -5,6 +5,7 @@ import { ascentDescent, densify, fmtKm, haversine, lengthM, type Pt } from './ge
 import { GPX_MAX_BYTES, buildGpx, parseGpx } from './gpx';
 import { ROUTES_STORAGE_KEY, SNAP_STORAGE_KEY } from './config';
 import { routeLeg } from './router';
+import { isSunPicking } from './sun';
 import { initProfile } from './profile';
 import {
   cloneRoute, joinLegs, removeAnchor, sanitizeRoutes, serializeRoutes, splitLeg, straightLeg, uid, type Leg, type RouteData,
@@ -437,7 +438,7 @@ export class RouteManager {
     };
 
     this.handler.setInputAction((e: { position: Cesium.Cartesian2 }) => {
-      if (this.dragIdx >= 0) return;
+      if (this.dragIdx >= 0 || isSunPicking()) return; // that click picks a spot for the Sun panel
       if (this.mode === 'draw' && this.draft) {
         const g = pickGround(this.viewer, e.position);
         if (!g) return;

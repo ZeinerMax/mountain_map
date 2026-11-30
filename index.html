@@ -58,6 +58,21 @@
       </section>
 
       <section>
+        <h2>Sun</h2>
+        <label title="Terrain lit by the sun and mountains casting shadows for the date and time below. Heavier on slow devices."><input type="checkbox" id="sunToggle" /> Show sun &amp; shadows</label>
+        <div class="row">
+          <input type="date" id="sunDate" aria-label="Date" />
+          <button id="sunPlay" title="Play the day">▶</button>
+          <button id="sunPick" title="Click a spot on the map to get its real first and last sun">Pick spot</button>
+        </div>
+        <label>Time <input type="range" id="sunTime" min="0" max="1435" step="5" aria-label="Time of day" /> <b id="sunTimeLabel"></b></label>
+        <p class="hint">Satellite photos keep the shadows from when they were taken; the Topo layer is faded while the sun is on.</p>
+        <div id="sunResult" aria-live="polite"></div>
+        <canvas id="skyline" hidden></canvas>
+        <p class="hint" id="skylineInfo"></p>
+      </section>
+
+      <section>
         <h2>Huts &amp; bivouacs</h2>
         <div class="row">
           <input type="search" id="hutFilter" placeholder="Filter by name…" />

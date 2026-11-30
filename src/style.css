@@ -91,3 +91,12 @@ a { color: var(--accent); }
   #profile { left: 12px; right: 12px; bottom: 80px; height: 130px; }
   #infobar { bottom: 28px; right: 12px; font-size: 12px; }
 }
+
+/* Sun */
+#sunDate { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--btn); color: var(--fg); font: inherit; color-scheme: light dark; }
+#sunTime { flex: 1; }
+#sunTimeLabel { min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
+#sunPick.active { background: var(--accent-fill); border-color: var(--accent); }
+#sunResult { font-size: 12px; margin: 4px 0; }
+#skyline { display: block; width: 100%; height: 150px; margin-top: 4px; }
+#skyline[hidden] { display: none; }

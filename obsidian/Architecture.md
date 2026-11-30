@@ -11,6 +11,9 @@ CesiumJS + Vite + TypeScript, no UI framework. Reason: Cesium loads quantized-me
 | `config.ts` | env keys, tile/terrain/Overpass URLs |
 | `map.ts` | Viewer, terrain, satellite base, Topo overlay, credits; `pickGround`, `flyToPlace` (terrain-aware fly-to, `FLY_RANGE_M` = 250), `terrainHeight`, detail presets (`DETAIL_LEVELS`) |
 | `routes.ts` | draw/edit/delete routes, undo, waypoint markers, stats, GPX import/export UI, localStorage; `addRoute()` used by search |
+| `sun.ts` | Sun panel: date/time -> Cesium clock, lighting + terrain shadows, Pick spot (skyline sampled every 2 deg to 30 km, terrain level 14/12/10 by distance) |
+| `sunCalc.ts`, `horizon.ts` | pure: sun position (NOAA), textbook sunrise/sunset; skyline angles with curvature + refraction, periods of direct sun |
+| `skylineChart.ts` | canvas chart: skyline + sun path + slider time |
 | `router.ts` | BRouter client for snap to trails: `routeLeg(a, b)`, 15 s timeout, in-memory cache |
 | `routeData.ts` | route/waypoint/leg types (`anchors` + `legs` for drawn routes, `points` always the full line), leg split/merge/join, validation of saved data (`sanitizeRoutes`), compact serialisation, deep clone for undo |
 | `wmt.ts` | Waymarked Trails route details -> main line (alternatives skipped, unsorted stretches reordered) |

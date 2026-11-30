@@ -7,7 +7,7 @@
 - Keys in `.env` (copy `.env.example`): `VITE_MAPTILER_KEY`, `VITE_TRACESTRACK_KEY`. Never commit `.env`.
 
 ## Structure
-`src/`: base.ts (import first), config.ts, map.ts, routes.ts, routeData.ts, router.ts (BRouter, snap to trails), profile.ts, geo.ts, gpx.ts, huts.ts, hud.ts, search.ts, wmt.ts, poi.ts, coords.ts, overpass.ts, style.css; `index.html` holds all UI markup. `vercel.json`: security headers (new external hosts must be added to the CSP `connect-src`/`img-src`).
+`src/`: base.ts (import first), config.ts, map.ts, routes.ts, routeData.ts, router.ts (BRouter, snap to trails), sun.ts + sunCalc.ts + horizon.ts + skylineChart.ts (Sun panel), profile.ts, geo.ts, gpx.ts, huts.ts, hud.ts, search.ts, wmt.ts, poi.ts, coords.ts, overpass.ts, style.css; `index.html` holds all UI markup. `vercel.json`: security headers (new external hosts must be added to the CSP `connect-src`/`img-src`).
 
 ## Conventions
 - No hard-coded keys; all URLs in config.ts. Mark unverified facts with `ASSUMPTION`/`PARTLY VERIFIED` comments.

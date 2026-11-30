@@ -26,6 +26,9 @@ CesiumJS + Vite + TypeScript, no UI framework. Cesium natively loads quantized-m
 | `config.ts` | env keys, tile/terrain/Overpass URLs |
 | `map.ts` | Viewer, terrain, satellite base, Topo overlay, credits, `pickGround` |
 | `routes.ts` | draw/edit/delete routes, snap to trails, undo (button + Ctrl+Z), GPX waypoint markers, stats, GPX import/export UI, localStorage |
+| `sun.ts` | Sun panel: date/time slider -> Cesium clock, lighting + terrain shadows, "Pick spot" (terrain skyline sampling) |
+| `sunCalc.ts`, `horizon.ts` | sun position + textbook sunrise/sunset; skyline angles (curvature, refraction) and periods of direct sun |
+| `skylineChart.ts` | skyline chart with the day's sun path |
 | `router.ts` | BRouter client for snap to trails (one request per stretch, 15 s timeout, in-memory cache) |
 | `routeData.ts` | route/waypoint/leg types, leg split/merge/join, validation of saved routes, compact serialisation |
 | `wmt.ts` | Waymarked Trails route details -> main line of a route (alternatives skipped) |
@@ -54,6 +57,7 @@ Also: `vercel.json` (security headers incl. Content-Security-Policy, cache heade
 | 3D terrain + Topo overlay, opacity, toggle | implemented; **not tested with real keys** |
 | Route draw/edit/delete, Shift+click insert, undo, distance, ascent/descent, profile | browser-tested 2026-11-19 (21 automated UI checks) |
 | GPX import/export incl. waypoints, localStorage | browser-tested 2026-11-19 |
+| Sun & shadows for a date/time; real first/last sun + skyline chart at a picked spot | browser-tested 2026-11-30 (13 automated checks) |
 | Snap to trails (BRouter) with off-trail toggle, re-routing in Edit mode | browser-tested 2026-11-30 (22 automated checks) |
 | Route search + loading (Waymarked Trails, Overpass fallback) | browser-tested 2026-11-19: 2.5-6.5 s; TMB 162 km / ↗ 9,938 m |
 | Hut search + markers + details (current view) | implemented; untested against live Overpass |
@@ -147,3 +151,12 @@ Notes for resuming: `obsidian/`, `CLAUDE.md`.
 - **Spike before building (2026-11-30):** BRouter answers with CORS `*`, 0.2-0.4 s for 5-23 km, 292 points with elevation for Les Houches -> Col de Voza. Its 403 "Please, retry later!" was the answer for a point outside its data, not rate limiting.
 - **Bug found in self-review:** an elevation run still in flight could write heights onto the re-indexed points after a trail answer arrived; fixed by invalidating the run when a stretch changes.
 - **Tests:** 34 unit tests (9 new), 6 live tests (2 new BRouter), browser test 22/22 checks against the production build (draw, toggle, undo, delete/drag/insert in Edit mode, server down, reload, GPX export, 0 CSP violations). Design and plan: `docs/superpowers/`.
+
+### 2026-11-30: sun, shadows and real first/last sun
+- **New "Sun" panel:** date + time slider (5 min, browser time zone shown) + play (a day in ~20 s) drive Cesium's clock; "Show sun & shadows" turns on terrain lighting and terrain-cast shadows (shadow map 4096 px, soft, 20 km range) and fades the Topo layer (user opacity restored when off). Off by default for speed.
+- **"Pick spot":** real first/last sun behind the terrain skyline, textbook sunrise/sunset, hours of direct sun, sun periods when a peak hides the sun midday, sunrise/sunset directions, and a skyline chart (skyline + the day's sun path with hours + slider time). Purpose: planning bivouacs.
+- **How:** `sunCalc.ts` (NOAA formulas), `horizon.ts` (skyline angle with Earth curvature and refraction k 0.13, sun periods at 1-minute steps, top of the sun disc), `sun.ts` samples terrain every 2 deg out to 30 km with coarser levels far away (14 / 12 / 10).
+- **Measured (headless):** Chamonix town 21 Dec: first sun 12:21, last 15:59, 3 h 38 min (textbook 08:11-16:50). 21 Jun: 07:30-18:52, 11 h 22 min (textbook 05:42-21:26). First pick ~7 s while terrain tiles load, ~1 s after.
+- **Test gotcha:** Cesium's `JulianDate` is TAI, 37 s ahead of UTC.
+- **Known:** satellite photos keep their own baked-in shadows; Cesium terrain shadows show some hard, blocky edges.
+- **Tests:** 12 new unit tests (sun position, solstice noon altitude, sunrise times, skyline, sun periods; also run in UTC and New York time zones), browser check 13/13.
