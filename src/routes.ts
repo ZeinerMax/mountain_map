@@ -264,7 +264,8 @@ export class RouteManager {
       li.className = r.id === this.selectedId ? 'sel' : '';
       const name = document.createElement('span');
       name.textContent = r.name;
-      name.onclick = () => this.select(r.id);
+      name.onclick = () => { this.select(r.id); this.zoomTo(r); }; // select and fly there
+      name.title = 'Show this route';
       const len = document.createElement('small');
       len.textContent = fmtKm(lengthM(r.points));
       const ren = document.createElement('button');
@@ -423,9 +424,26 @@ export class RouteManager {
     this.profile.show(r?.stats);
     if (r) void this.computeStats(r);
   }
-  private zoomTo(r: Route) {
-    const rect = Cesium.Rectangle.fromCartographicArray(r.points.map((p) => Cesium.Cartographic.fromDegrees(p.lon, p.lat)));
-    this.viewer.camera.flyTo({ destination: new Cesium.Rectangle(rect.west - rect.width * 0.3, rect.south - rect.height * 0.3, rect.east + rect.width * 0.3, rect.north + rect.height * 0.3), duration: 1.2 });
+  /**
+   * Fly to a route: tilted view of the whole route, terrain-aware. (A plain rectangle fly-to ignores the terrain and
+   * put the camera underground for short routes in high valleys: 921 m above sea level in the Dolomites.)
+   */
+  private async zoomTo(r: Route) {
+    // Up to 60 points along the route; ground heights from the route (GPX/terrain samples) or sampled now.
+    const step = Math.max(1, Math.floor(r.points.length / 60));
+    const pts = r.points.filter((_, i) => i % step === 0 || i === r.points.length - 1);
+    const carts = pts.map((p) => Cesium.Cartographic.fromDegrees(p.lon, p.lat, p.ele ?? 0));
+    const tp = this.viewer.terrainProvider;
+    if (pts.some((p) => p.ele == null) && this.ctx.hasTerrain && !(tp instanceof Cesium.EllipsoidTerrainProvider)) {
+      try { await Cesium.sampleTerrainMostDetailed(tp, carts); } catch { /* fly with what we have */ }
+    }
+    const sphere = Cesium.BoundingSphere.fromPoints(carts.map((c) => Cesium.Cartographic.toCartesian(c)));
+    // Far enough to see the whole route (and at least 1.5 km for short ones), looking down 45 deg.
+    const range = Math.max(1500, sphere.radius * 2.6);
+    this.viewer.camera.flyToBoundingSphere(sphere, {
+      duration: 1.2,
+      offset: new Cesium.HeadingPitchRange(this.viewer.camera.heading, Cesium.Math.toRadians(-45), range),
+    });
   }
 
   /* ---------- map input ---------- */
