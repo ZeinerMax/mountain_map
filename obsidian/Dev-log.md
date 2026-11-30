@@ -51,6 +51,10 @@ Back: [[Mountain-map-index]]
 - **Known:** satellite photos keep their own baked-in shadows; Cesium terrain shadows show some hard, blocky edges.
 - **Tests:** 12 new unit tests (sun position, solstice noon altitude, sunrise times, skyline, sun periods; also run in UTC and New York time zones), browser check 13/13.
 
+### 2026-11-30 (later): 3D sun-path dome
+- **New:** around the picked spot (or the centre of the view) the day's sun path is drawn as a 3D arc with hour labels, a glowing sun at the slider time and a ray to the spot (yellow = in sun, grey = hidden by terrain, from the same skyline as the chart). Size follows the zoom (a third of the camera distance, 400 m - 6 km). Cesium's own sun glows brighter while the panel is on. `src/sunDome.ts`.
+- **Problem:** the arc and ray drawn as entity polylines sometimes never appeared (the ray never did); points and labels always did. **Fix:** arc, ray and horizon ring are dense dots in `PointPrimitiveCollection`s, drawn at once and always on top of the terrain.
+
 ## Lessons
 - Public OSM-related servers are unreliable: always cache, retry, fall back, and show errors.
 - Test in a real browser: several bugs only appeared there.

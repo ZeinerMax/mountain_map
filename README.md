@@ -28,6 +28,7 @@ CesiumJS + Vite + TypeScript, no UI framework. Cesium natively loads quantized-m
 | `routes.ts` | draw/edit/delete routes, snap to trails, undo (button + Ctrl+Z), GPX waypoint markers, stats, GPX import/export UI, localStorage |
 | `sun.ts` | Sun panel: date/time slider -> Cesium clock, lighting + terrain shadows, "Pick spot" (terrain skyline sampling) |
 | `sunCalc.ts`, `horizon.ts` | sun position + textbook sunrise/sunset; skyline angles (curvature, refraction) and periods of direct sun |
+| `sunDome.ts` | 3D sun-path dome: arc with hours, sun ball, ray to the spot |
 | `skylineChart.ts` | skyline chart with the day's sun path |
 | `router.ts` | BRouter client for snap to trails (one request per stretch, 15 s timeout, in-memory cache) |
 | `routeData.ts` | route/waypoint/leg types, leg split/merge/join, validation of saved routes, compact serialisation |
@@ -57,7 +58,7 @@ Also: `vercel.json` (security headers incl. Content-Security-Policy, cache heade
 | 3D terrain + Topo overlay, opacity, toggle | implemented; **not tested with real keys** |
 | Route draw/edit/delete, Shift+click insert, undo, distance, ascent/descent, profile | browser-tested 2026-11-19 (21 automated UI checks) |
 | GPX import/export incl. waypoints, localStorage | browser-tested 2026-11-19 |
-| Sun & shadows for a date/time; real first/last sun + skyline chart at a picked spot | browser-tested 2026-11-30 (13 automated checks) |
+| Sun & shadows for a date/time; real first/last sun + skyline chart at a picked spot; 3D sun-path dome | browser-tested 2026-11-30 (13 automated checks) |
 | Snap to trails (BRouter) with off-trail toggle, re-routing in Edit mode | browser-tested 2026-11-30 (22 automated checks) |
 | Route search + loading (Waymarked Trails, Overpass fallback) | browser-tested 2026-11-19: 2.5-6.5 s; TMB 162 km / ↗ 9,938 m |
 | Hut search + markers + details (current view) | implemented; untested against live Overpass |
@@ -160,3 +161,7 @@ Notes for resuming: `obsidian/`, `CLAUDE.md`.
 - **Test gotcha:** Cesium's `JulianDate` is TAI, 37 s ahead of UTC.
 - **Known:** satellite photos keep their own baked-in shadows; Cesium terrain shadows show some hard, blocky edges.
 - **Tests:** 12 new unit tests (sun position, solstice noon altitude, sunrise times, skyline, sun periods; also run in UTC and New York time zones), browser check 13/13.
+
+### 2026-11-30 (later): 3D sun-path dome
+- **New:** around the picked spot (or the centre of the view) the day's sun path is drawn as a 3D arc with hour labels, a glowing sun at the slider time and a ray to the spot (yellow = in sun, grey = hidden by terrain, from the same skyline as the chart). Size follows the zoom (a third of the camera distance, 400 m - 6 km). Cesium's own sun glows brighter while the panel is on. `src/sunDome.ts`.
+- **Problem:** the arc and ray drawn as entity polylines sometimes never appeared (the ray never did); points and labels always did. **Fix:** arc, ray and horizon ring are dense dots in `PointPrimitiveCollection`s, drawn at once and always on top of the terrain.

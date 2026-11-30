@@ -9,7 +9,7 @@ Updated: 2026-11-30
   - Tour du Mont Blanc 162 km, ↗ 9,938 m (official ~170 km / ~10,000 m). West Highland Way 153 km (official 154).
 - Routes: draw/edit/delete, Shift+click insert (was broken, fixed), undo (button + Ctrl+Z, 30 steps), GPX import/export incl. waypoints, saved in localStorage. 21 automated UI checks pass.
 - Snap to trails (added and deployed 2026-11-30, commit `b059eef`): drawing follows trails via BRouter; "Snap to trails" checkbox for off-trail stretches; Edit mode re-routes changed stretches. Browser test 22/22 against the production build.
-- Sun panel (added and deployed 2026-11-30, commit `d5c4de4`): date/time slider, sun lighting + terrain shadows, real first/last sun + skyline chart for a picked spot. Browser test 13/13.
+- Sun panel (added and deployed 2026-11-30, commit `d5c4de4`): date/time slider, sun lighting + terrain shadows, real first/last sun + skyline chart for a picked spot, 3D sun-path dome. Browser test 13/13.
 - Compass, tilt, cursor coordinates/elevation/slope, scale bar.
 - Security headers (CSP etc.) in `vercel.json`; 0 CSP violations; `npm audit`: 0 vulnerabilities.
 - Unit tests: `npm test` (25), live API tests: `npm run test:live` (4).

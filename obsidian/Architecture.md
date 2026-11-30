@@ -13,6 +13,7 @@ CesiumJS + Vite + TypeScript, no UI framework. Reason: Cesium loads quantized-me
 | `routes.ts` | draw/edit/delete routes, undo, waypoint markers, stats, GPX import/export UI, localStorage; `addRoute()` used by search |
 | `sun.ts` | Sun panel: date/time -> Cesium clock, lighting + terrain shadows, Pick spot (skyline sampled every 2 deg to 30 km, terrain level 14/12/10 by distance) |
 | `sunCalc.ts`, `horizon.ts` | pure: sun position (NOAA), textbook sunrise/sunset; skyline angles with curvature + refraction, periods of direct sun |
+| `sunDome.ts` | 3D sun path around the spot: dotted arc + hour labels, sun billboard, ray (point primitives, always on top) |
 | `skylineChart.ts` | canvas chart: skyline + sun path + slider time |
 | `router.ts` | BRouter client for snap to trails: `routeLeg(a, b)`, 15 s timeout, in-memory cache |
 | `routeData.ts` | route/waypoint/leg types (`anchors` + `legs` for drawn routes, `points` always the full line), leg split/merge/join, validation of saved data (`sanitizeRoutes`), compact serialisation, deep clone for undo |

@@ -4,6 +4,7 @@ import { pickGround } from './map';
 import { buildSkyline, sunIntervals, type Skyline } from './horizon';
 import { localDayStart, sunPosition, sunTimes } from './sunCalc';
 import { initSkylineChart } from './skylineChart';
+import { createSunDome } from './sunDome';
 
 /*
  * "Sun" panel: date + time slider drive Cesium's clock (sun position, terrain lighting and shadows), and
@@ -68,6 +69,7 @@ export function initSun(ctx: MapCtx) {
   const pickBtn = $<HTMLButtonElement>('sunPick'), result = $('sunResult');
   const chart = initSkylineChart($<HTMLCanvasElement>('skyline'), $('skylineInfo'));
   viewer.clock.shouldAnimate = false;
+  const dome = createSunDome(viewer);
 
   const today = new Date();
   const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -83,6 +85,7 @@ export function initSun(ctx: MapCtx) {
     label.textContent = `${hhmm(t)} ${tzName(t)}`;
     viewer.clock.currentTime = Cesium.JulianDate.fromDate(t);
     chart.setTime(t);
+    refreshDome();
     viewer.scene.requestRender();
   }
 
@@ -96,6 +99,9 @@ export function initSun(ctx: MapCtx) {
       const sm = viewer.shadowMap;
       sm.size = 4096; sm.softShadows = true; sm.maximumDistance = 20000; sm.darkness = 0.35;
     }
+    // Cesium's real sun in the sky: bigger glow so it is easy to spot when looking towards the horizon.
+    if (viewer.scene.sun) viewer.scene.sun.glowFactor = on ? 3 : 1;
+    refreshDome();
     // The Topo overlay hides the shading; fade it while the sun is on, back to the user's opacity when off.
     if (ctx.overlay) {
       const user = parseFloat($<HTMLInputElement>('ovOpacity').value);
@@ -103,6 +109,35 @@ export function initSun(ctx: MapCtx) {
     }
     viewer.scene.requestRender();
   }
+
+  /* ---------- 3D sun-path dome ---------- */
+  // Centre: the picked spot, otherwise the ground at the centre of the view (updated when the camera stops).
+  let viewCenter: { lon: number; lat: number; h: number } | undefined;
+  function updateViewCenter() {
+    const c = viewer.scene.canvas;
+    const g = pickGround(viewer, new Cesium.Cartesian2(c.clientWidth / 2, c.clientHeight / 2));
+    if (!g) return;
+    const k = Cesium.Cartographic.fromCartesian(g);
+    viewCenter = { lon: Cesium.Math.toDegrees(k.longitude), lat: Cesium.Math.toDegrees(k.latitude), h: k.height };
+  }
+  function refreshDome() {
+    if (!toggle.checked && !spot) { dome.update(undefined); return; }
+    if (!spot && !viewCenter) updateViewCenter();
+    const center = spot ? { lon: spot.lon, lat: spot.lat, h: spot.ground } : viewCenter;
+    if (!center) { dome.update(undefined); return; }
+    // Size follows the zoom: about a third of the camera distance, 400 m to 6 km.
+    const dist = Cesium.Cartesian3.distance(viewer.camera.positionWC, Cesium.Cartesian3.fromDegrees(center.lon, center.lat, center.h));
+    const radius = Math.round(Math.min(6000, Math.max(400, dist * 0.3)) / 100) * 100;
+    dome.update({
+      center, sky: spot?.sky, radius, now: time(),
+      dayStart: day, dayEnd: localDayStart(new Date(day.getTime() + 36 * 3600000)),
+    });
+  }
+  viewer.camera.moveEnd.addEventListener(() => {
+    if (!toggle.checked && !spot) return;
+    if (!spot) updateViewCenter();
+    refreshDome();
+  });
 
   /* ---------- play ---------- */
   let timer = 0;
@@ -125,7 +160,7 @@ export function initSun(ctx: MapCtx) {
   let pickVersion = 0;
 
   function renderSpot() {
-    if (!spot) { result.textContent = ''; chart.show(undefined); return; }
+    if (!spot) { result.textContent = ''; chart.show(undefined); refreshDome(); return; }
     const { lon, lat, sky, ground } = spot;
     const iv = sunIntervals(sky, day, lat, lon);
     const tb = sunTimes(day, lat, lon);
@@ -144,10 +179,13 @@ export function initSun(ctx: MapCtx) {
     const dayEnd = localDayStart(new Date(day.getTime() + 36 * 3600000));
     chart.show({ sky, lat, lon, dayStart: day, dayEnd });
     chart.setTime(time());
+    refreshDome();
   }
 
   async function pickAt(lon: number, lat: number) {
     const ver = ++pickVersion;
+    spot = undefined;
+    dome.update(undefined);
     if (marker) viewer.entities.remove(marker);
     marker = viewer.entities.add({
       position: Cesium.Cartesian3.fromDegrees(lon, lat),
@@ -203,5 +241,5 @@ export function initSun(ctx: MapCtx) {
   applyTime();
   applyLighting();
 
-  return { pickAt }; // exposed for browser tests via window.mountainMap
+  return { pickAt, dome }; // exposed for browser tests via window.mountainMap
 }
