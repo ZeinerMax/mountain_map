@@ -61,6 +61,10 @@ Back: [[Mountain-map-index]]
 - **Check:** 21 Dec, 12:00, from ~2600 m above Chamonix looking SSE: the arc rises over the ridge and disappears behind it; our sun ball sits exactly on Cesium's own rendered sun.
 - **Gotcha:** `camera.moveEnd` does not fire for `setView`, so the dome/sky switch is also checked after each rendered frame.
 
+### 2026-12-01: click a route to fly there
+- **New:** clicking a route's name in the Routes list selects it and flies to a tilted (-45 deg) view of the whole route, keeping the current heading, at least 1.5 km away.
+- **Fix:** zoom-to-route ignored terrain height, so short routes in high valleys put the camera underground (921 m in the Dolomites). `zoomTo` in `routes.ts` now samples terrain along the route first (also used by GPX import and search). Measured: camera ~1160 m above ground for the same route.
+
 ## Lessons
 - Public OSM-related servers are unreliable: always cache, retry, fall back, and show errors.
 - Test in a real browser: several bugs only appeared there.

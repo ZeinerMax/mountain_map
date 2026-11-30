@@ -171,3 +171,7 @@ Notes for resuming: `obsidian/`, `CLAUDE.md`.
 - **Fix:** when the camera looks less than 30 deg down, the sun path is drawn in the sky as seen from the camera, 30 km out in the real sun directions and depth-tested, so ridges in view hide the parts behind them (like PeakFinder). Looking down keeps the dome. A note in the Sun panel says which view is on.
 - **Check:** 21 Dec, 12:00, from ~2600 m above Chamonix looking SSE: the arc rises over the ridge and disappears behind it; our sun ball sits exactly on Cesium's own rendered sun.
 - **Gotcha:** `camera.moveEnd` does not fire for `setView`, so the dome/sky switch is also checked after each rendered frame.
+
+### 2026-12-01: click a route to fly there
+- **New:** clicking a route's name in the Routes list selects it and flies to a tilted (-45 deg) view of the whole route, keeping the current heading, at least 1.5 km away.
+- **Fix:** zoom-to-route ignored terrain height, so short routes in high valleys put the camera underground (921 m in the Dolomites). `zoomTo` in `routes.ts` now samples terrain along the route first (also used by GPX import and search). Measured: camera ~1160 m above ground for the same route.
