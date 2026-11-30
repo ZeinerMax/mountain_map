@@ -14,3 +14,9 @@ export const TRACESTRACK_URL = `https://tile.tracestrack.com/topo__/{z}/{x}/{y}.
 export const TRACESTRACK_MAX_ZOOM = 19;
 
 export const ROUTES_STORAGE_KEY = 'mountain_map.routes.v1';
+export const SNAP_STORAGE_KEY = 'mountain_map.snap.v1';
+
+// VERIFIED (spike 2026-11-30): BRouter public server, CORS `*`, GeoJSON with elevation, 0.2-0.4 s for 5-23 km.
+// Errors: HTTP 400 when no trail is near a point, 403 "Please, retry later!" outside its data. Fair use: one volunteer server.
+export const BROUTER_URL = 'https://brouter.de/brouter';
+export const BROUTER_PROFILE = 'hiking-mountain';

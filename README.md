@@ -25,8 +25,9 @@ CesiumJS + Vite + TypeScript, no UI framework. Cesium natively loads quantized-m
 | `base.ts` | sets `CESIUM_BASE_URL` (imported first) |
 | `config.ts` | env keys, tile/terrain/Overpass URLs |
 | `map.ts` | Viewer, terrain, satellite base, Topo overlay, credits, `pickGround` |
-| `routes.ts` | draw/edit/delete routes, undo (button + Ctrl+Z), GPX waypoint markers, stats, GPX import/export UI, localStorage |
-| `routeData.ts` | route/waypoint types, validation of saved routes, compact serialisation |
+| `routes.ts` | draw/edit/delete routes, snap to trails, undo (button + Ctrl+Z), GPX waypoint markers, stats, GPX import/export UI, localStorage |
+| `router.ts` | BRouter client for snap to trails (one request per stretch, 15 s timeout, in-memory cache) |
+| `routeData.ts` | route/waypoint/leg types, leg split/merge/join, validation of saved routes, compact serialisation |
 | `wmt.ts` | Waymarked Trails route details -> main line of a route (alternatives skipped) |
 | `profile.ts` | elevation profile canvas with hover marker |
 | `geo.ts`, `gpx.ts` | haversine/ascent/descent, GPX parse/build (tracks, routes, waypoints) |
@@ -43,6 +44,7 @@ Also: `vercel.json` (security headers incl. Content-Security-Policy, cache heade
 - **VERIFIED** (MapTiler Cesium docs): terrain `https://api.maptiler.com/tiles/terrain-quantized-mesh-v2/?key=KEY` via `CesiumTerrainProvider.fromUrl`; satellite `maps/satellite-v4/{z}/{x}/{y}.jpg?key=KEY`.
 - **PARTLY VERIFIED**: Tracestrack `https://tile.tracestrack.com/topo__/{z}/{x}/{y}.png?key=KEY` (host answers 403 "Key is empty" without key). With a real key the URL returns 512 px PNG tiles in standard XYZ numbering (VERIFIED by request, 2026-11-16). Style name and max zoom 19 still come from secondary sources, not official docs. Tracestrack's usage/licence terms are **NOT verified** - check before public use.
 - **VERIFIED** (OSM wiki): Overpass public instance is OK below ~10,000 queries / ~1 GB per day; we query only on button click for the current view. OSM data is ODbL, attribution shown.
+- **VERIFIED** (requests, 2026-11-30): BRouter `https://brouter.de/brouter?lonlats=..&profile=hiking-mountain&format=geojson`, CORS `*`, 0.2-0.4 s; HTTP 400 when no trail is near a point. Single volunteer-run server: fair-use terms **not read in full**.
 - **ASSUMPTION**: hut tags `tourism=alpine_hut|wilderness_hut`, `amenity=shelter`.
 - Attribution shown in the Cesium credit bar: MapTiler, OpenStreetMap contributors, Tracestrack. MapTiler terms of use not re-read in detail.
 
@@ -52,6 +54,7 @@ Also: `vercel.json` (security headers incl. Content-Security-Policy, cache heade
 | 3D terrain + Topo overlay, opacity, toggle | implemented; **not tested with real keys** |
 | Route draw/edit/delete, Shift+click insert, undo, distance, ascent/descent, profile | browser-tested 2026-11-19 (21 automated UI checks) |
 | GPX import/export incl. waypoints, localStorage | browser-tested 2026-11-19 |
+| Snap to trails (BRouter) with off-trail toggle, re-routing in Edit mode | browser-tested 2026-11-30 (22 automated checks) |
 | Route search + loading (Waymarked Trails, Overpass fallback) | browser-tested 2026-11-19: 2.5-6.5 s; TMB 162 km / ↗ 9,938 m |
 | Hut search + markers + details (current view) | implemented; untested against live Overpass |
 | Global search bar with suggestions (peaks, huts, bivouacs from local Alps index; routes worldwide) | implemented and browser-tested 2026-11-18 (16/17 automated checks; 1 failure was an Overpass timeout) |
@@ -135,3 +138,12 @@ Notes for resuming: `obsidian/`, `CLAUDE.md`.
 - **Routes UI:** undo (30 steps; button and Ctrl+Z), GPX waypoints (import, labelled markers, export, saved with the route), Shift+click insert fixed (Cesium only delivers Shift-clicks to SHIFT-modifier actions; it never worked before), saved routes validated on load, warning when browser storage is full, coordinates rounded on save, 30 MB GPX limit.
 - **Bundle:** Cesium in its own chunk; app chunk 40 KB; `/assets` cached as immutable.
 - **Tests:** 25 unit tests, 4 live API tests, 21-check browser UI test (scratch script, not in the repo).
+
+### 2026-11-30: snap to trails
+- **New:** while drawing, the line between two clicks follows hiking trails (BRouter public server, `hiking-mountain` profile, `src/router.ts`). A "Snap to trails" checkbox (remembered) sets the mode of each new stretch, so off-trail parts (glacier, scramble) can be drawn straight in the same route.
+- **Data model:** drawn routes keep the clicks (`anchors`) and the stretches between them (`legs`, each `snap` / `failed`); `points` is still the full line, so stats, profile and GPX are unchanged. Old routes, GPX imports and searched routes have no anchors and edit as before.
+- **Edit mode on drawn routes:** handles only on the clicks; dragging re-routes the two neighbouring stretches on release (no requests while dragging); Shift+click splits a stretch; right-click deletes a click and the merged stretch keeps the earlier stretch's mode.
+- **Failures:** server down / no trail near a click (BRouter HTTP 400, 403 outside its data, 15 s timeout) -> stretch drawn straight, dashed pink, message "No trail found". Off-trail stretches are dashed white.
+- **Spike before building (2026-11-30):** BRouter answers with CORS `*`, 0.2-0.4 s for 5-23 km, 292 points with elevation for Les Houches -> Col de Voza. Its 403 "Please, retry later!" was the answer for a point outside its data, not rate limiting.
+- **Bug found in self-review:** an elevation run still in flight could write heights onto the re-indexed points after a trail answer arrived; fixed by invalidating the run when a stretch changes.
+- **Tests:** 34 unit tests (9 new), 6 live tests (2 new BRouter), browser test 22/22 checks against the production build (draw, toggle, undo, delete/drag/insert in Edit mode, server down, reload, GPX export, 0 CSP violations). Design and plan: `docs/superpowers/`.

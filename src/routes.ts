@@ -3,9 +3,12 @@ import type { MapCtx } from './map';
 import { pickGround } from './map';
 import { ascentDescent, densify, fmtKm, haversine, lengthM, type Pt } from './geo';
 import { GPX_MAX_BYTES, buildGpx, parseGpx } from './gpx';
-import { ROUTES_STORAGE_KEY } from './config';
+import { ROUTES_STORAGE_KEY, SNAP_STORAGE_KEY } from './config';
+import { routeLeg } from './router';
 import { initProfile } from './profile';
-import { cloneRoute, sanitizeRoutes, serializeRoutes, uid, type RouteData } from './routeData';
+import {
+  cloneRoute, joinLegs, removeAnchor, sanitizeRoutes, serializeRoutes, splitLeg, straightLeg, uid, type Leg, type RouteData,
+} from './routeData';
 
 export interface ProfilePt { dist: number; ele: number; lon: number; lat: number }
 export interface RouteStats {
@@ -41,6 +44,54 @@ export class RouteManager {
     this.bindUi();
     this.load();
     this.renderAll();
+    this.resumePending(); // stretches still waiting for a trail when the page was closed
+  }
+
+  /* ---------- snap to trails ---------- */
+  private get snapOn() { return $<HTMLInputElement>('snapToggle').checked; }
+  /** The full line from the legs (or the lone first click while drawing). */
+  private rebuild(r: Route) {
+    if (r.legs && r.anchors) r.points = r.legs.length ? joinLegs(r.legs) : r.anchors.map((p) => ({ ...p }));
+  }
+  /** Ask BRouter for a snapped leg. Answers for legs that were replaced meanwhile (drag, undo, delete) are ignored. */
+  private requestLeg(r: Route, leg: Leg) {
+    if (!leg.snap) return;
+    leg.failed = undefined;
+    const a = leg.points[0], b = leg.points[leg.points.length - 1];
+    const current = () => !!r.legs?.includes(leg) && (r === this.draft || this.routes.includes(r));
+    routeLeg(a, b).then(
+      (pts) => { if (current()) { leg.points = pts; this.legChanged(r); } },
+      (e: Error) => {
+        if (!current()) return;
+        leg.failed = true;
+        this.legChanged(r);
+        this.flash(`No trail found (${e.message}): drawn straight.`);
+      },
+    );
+  }
+  /** A snapped leg that is still a straight 2-point line has not been routed yet (e.g. restored by undo). */
+  private resumePending() {
+    for (const r of [...this.routes, ...(this.draft ? [this.draft] : [])])
+      for (const l of r.legs ?? []) if (l.snap && !l.failed && l.points.length === 2) this.requestLeg(r, l);
+  }
+  private legChanged(r: Route) {
+    this.rebuild(r);
+    r.stats = undefined;
+    // The line changed: an elevation run still in flight would write heights onto the wrong (re-indexed) points.
+    this.statsVersion.set(r.id, (this.statsVersion.get(r.id) ?? 0) + 1);
+    this.refreshLine(r);
+    this.renderOverlays();
+    if (r === this.draft) return;
+    this.save();
+    this.renderList();
+    if (r.id === this.selectedId) { this.renderStats(r); this.profile.show(undefined); void this.computeStats(r); }
+  }
+  private flashTimer = 0;
+  private flash(msg: string) {
+    const el = $('snapStatus');
+    el.textContent = msg;
+    clearTimeout(this.flashTimer);
+    this.flashTimer = window.setTimeout(() => { el.textContent = ''; }, 6000);
   }
 
   /* ---------- persistence ---------- */
@@ -74,9 +125,11 @@ export class RouteManager {
     this.renderButtons();
   }
   undo() {
-    if (this.mode === 'draw' && this.draft) { // while drawing: remove the last point
-      this.draft.points.pop();
-      this.refreshLine(this.draft); this.renderHandles(); this.renderButtons();
+    if (this.mode === 'draw' && this.draft) { // while drawing: remove the last click and its stretch
+      this.draft.anchors?.pop();
+      this.draft.legs?.pop();
+      this.rebuild(this.draft);
+      this.refreshLine(this.draft); this.renderOverlays(); this.renderHandles(); this.renderButtons();
       return;
     }
     const s = this.undoStack.pop();
@@ -90,6 +143,7 @@ export class RouteManager {
     if (!keep && this.mode === 'edit') this.mode = 'idle';
     if (keep) this.select(keep);
     else { this.selectedId = undefined; this.profile.show(undefined); this.renderStats(undefined); this.renderAll(); }
+    this.resumePending();
   }
 
   /* ---------- rendering ---------- */
@@ -112,11 +166,32 @@ export class RouteManager {
     const e = this.lines.get(r.id);
     if (e?.polyline) e.polyline.positions = new Cesium.ConstantProperty(r.points.length > 1 ? this.positions(r.points) : []);
   }
+  /** Dashed line over straight stretches: off-trail by choice (white), no trail found (pink), or still waiting for BRouter. */
+  private overlays: Cesium.Entity[] = [];
+  private renderOverlays() {
+    for (const e of this.overlays) this.viewer.entities.remove(e);
+    this.overlays = [];
+    for (const r of [...this.routes, ...(this.draft ? [this.draft] : [])]) {
+      r.legs?.forEach((l, i) => {
+        if (l.snap && !l.failed && l.points.length > 2) return;
+        this.overlays.push(this.viewer.entities.add({
+          id: `route:${r.id}:o${i}`,
+          polyline: {
+            positions: this.positions(l.points), width: 3, clampToGround: true, zIndex: 1,
+            material: new Cesium.PolylineDashMaterialProperty({
+              color: l.failed ? Cesium.Color.fromCssColorString('#ff80ab') : Cesium.Color.WHITE, dashLength: 12,
+            }),
+          },
+        }));
+      });
+    }
+  }
   private renderAll() {
     for (const e of this.lines.values()) this.viewer.entities.remove(e);
     this.lines.clear();
     for (const r of this.routes) this.lines.set(r.id, this.lineEntity(r));
     if (this.draft) this.lines.set(this.draft.id, this.lineEntity(this.draft));
+    this.renderOverlays();
     this.renderWaypoints();
     this.renderHandles();
     this.renderList();
@@ -153,7 +228,7 @@ export class RouteManager {
     this.handles = [];
     const r = this.activeRoute();
     if (!r || this.mode === 'idle') return;
-    r.points.forEach((p, i) => {
+    (r.anchors ?? r.points).forEach((p, i) => {
       this.handles.push(
         this.viewer.entities.add({
           id: `handle:${i}`,
@@ -213,7 +288,7 @@ export class RouteManager {
     $<HTMLButtonElement>('btnEdit').textContent = this.mode === 'edit' ? 'Done' : 'Edit';
     $<HTMLButtonElement>('btnDelete').disabled = !hasSel || this.mode === 'draw';
     $<HTMLButtonElement>('btnExport').disabled = this.routes.length === 0;
-    $<HTMLButtonElement>('btnUndo').disabled = this.mode === 'draw' ? !this.draft?.points.length : this.undoStack.length === 0;
+    $<HTMLButtonElement>('btnUndo').disabled = this.mode === 'draw' ? !this.draft?.anchors?.length : this.undoStack.length === 0;
     $('cesiumContainer').style.cursor = this.mode === 'draw' ? 'crosshair' : '';
   }
   private renderStats(r?: Route) {
@@ -277,6 +352,9 @@ export class RouteManager {
       setTimeout(() => URL.revokeObjectURL(a.href), 10000); // revoking at once can cancel the download in some browsers
     };
     $('btnUndo').onclick = () => this.undo();
+    const snap = $<HTMLInputElement>('snapToggle');
+    try { if (localStorage.getItem(SNAP_STORAGE_KEY) === 'off') snap.checked = false; } catch { /* storage blocked */ }
+    snap.onchange = () => { try { localStorage.setItem(SNAP_STORAGE_KEY, snap.checked ? 'on' : 'off'); } catch { /* ignore */ } };
     window.addEventListener('keydown', (e) => {
       const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, select');
       if (e.key === 'Escape' && this.mode === 'draw') this.cancelDraw();
@@ -297,7 +375,7 @@ export class RouteManager {
   }
   private startDraw() {
     this.selectedId = undefined;
-    this.draft = { id: uid(), name: `Route ${this.routes.length + 1}`, points: [] };
+    this.draft = { id: uid(), name: `Route ${this.routes.length + 1}`, points: [], anchors: [], legs: [] };
     this.setMode('draw');
     this.profile.show(undefined);
     this.renderStats(undefined);
@@ -306,7 +384,7 @@ export class RouteManager {
   private finishDraw() {
     const d = this.draft;
     if (!d) return;
-    if (d.points.length < 2) { this.cancelDraw(); return; }
+    if ((d.anchors?.length ?? d.points.length) < 2) { this.cancelDraw(); return; }
     this.snapshot();
     this.routes.push(d);
     this.draft = undefined;
@@ -363,8 +441,16 @@ export class RouteManager {
       if (this.mode === 'draw' && this.draft) {
         const g = pickGround(this.viewer, e.position);
         if (!g) return;
-        this.draft.points.push(cartToPt(g));
-        this.refreshLine(this.draft);
+        const d = this.draft, p = cartToPt(g);
+        d.anchors!.push(p);
+        if (d.anchors!.length > 1) {
+          const leg = straightLeg(d.anchors![d.anchors!.length - 2], p, this.snapOn);
+          d.legs!.push(leg);
+          this.requestLeg(d, leg);
+        }
+        this.rebuild(d);
+        this.refreshLine(d);
+        this.renderOverlays();
         this.renderHandles();
         this.renderButtons();
         return;
@@ -373,7 +459,7 @@ export class RouteManager {
       // idle: select route by clicking its line
       const picked = this.viewer.scene.pick(e.position);
       const id = picked?.id instanceof Cesium.Entity ? String(picked.id.id) : '';
-      if (id.startsWith('route:')) this.select(id.slice(6));
+      if (id.startsWith('route:')) this.select(id.split(':')[1]); // overlays are route:<id>:o<n>
     }, T.LEFT_CLICK);
 
     // Shift+click inserts a vertex into the nearest segment. Cesium delivers clicks made with Shift held ONLY to
@@ -385,9 +471,26 @@ export class RouteManager {
       const g = pickGround(this.viewer, e.position);
       if (!r || !g) return;
       const p = cartToPt(g);
+      const detour = (a: Pt, b: Pt) => haversine(a, p) + haversine(p, b) - haversine(a, b);
+      if (r.anchors && r.legs) { // drawn route: split the nearest stretch at the click and route both halves
+        let li = 0, ld = Infinity;
+        r.legs.forEach((l, k) => {
+          for (let j = 0; j < l.points.length - 1; j++) {
+            const d = detour(l.points[j], l.points[j + 1]);
+            if (d < ld) { ld = d; li = k; }
+          }
+        });
+        this.snapshot();
+        splitLeg(r, li, p);
+        this.requestLeg(r, r.legs[li]);
+        this.requestLeg(r, r.legs[li + 1]);
+        this.rebuild(r);
+        this.afterEdit(r);
+        return;
+      }
       let best = 0, bd = Infinity;
       for (let i = 0; i < r.points.length - 1; i++) {
-        const d = haversine(r.points[i], p) + haversine(p, r.points[i + 1]) - haversine(r.points[i], r.points[i + 1]);
+        const d = detour(r.points[i], r.points[i + 1]);
         if (d < bd) { bd = d; best = i; }
       }
       this.snapshot();
@@ -398,7 +501,7 @@ export class RouteManager {
     this.handler.setInputAction(() => {
       if (this.mode === 'draw' && this.draft) {
         // The two clicks of a double-click each added a point: drop the duplicate.
-        if (this.draft.points.length > 2) this.draft.points.pop();
+        if ((this.draft.anchors?.length ?? 0) > 2) { this.draft.anchors!.pop(); this.draft.legs!.pop(); this.rebuild(this.draft); }
         this.finishDraw();
       }
     }, T.LEFT_DOUBLE_CLICK);
@@ -418,24 +521,41 @@ export class RouteManager {
       const g = pickGround(this.viewer, e.endPosition);
       if (!r || !g) return;
       if (!this.dragMoved) { this.snapshot(); this.dragMoved = true; } // one undo step per drag
-      r.points[this.dragIdx] = cartToPt(g);
-      this.handles[this.dragIdx].position = new Cesium.ConstantPositionProperty(Cesium.Cartesian3.fromDegrees(r.points[this.dragIdx].lon, r.points[this.dragIdx].lat));
+      const i = this.dragIdx, p = cartToPt(g);
+      if (r.anchors && r.legs) { // preview: the two neighbouring stretches go straight until the mouse is released
+        r.anchors[i] = p;
+        if (i > 0) r.legs[i - 1] = straightLeg(r.anchors[i - 1], p, r.legs[i - 1].snap);
+        if (i < r.legs.length) r.legs[i] = straightLeg(p, r.anchors[i + 1], r.legs[i].snap);
+        this.rebuild(r);
+      } else r.points[i] = p;
+      this.handles[i].position = new Cesium.ConstantPositionProperty(Cesium.Cartesian3.fromDegrees(p.lon, p.lat));
       this.refreshLine(r);
     }, T.MOUSE_MOVE);
 
     this.handler.setInputAction(() => {
       if (this.dragIdx < 0) return;
+      const dragged = this.dragIdx;
       this.dragIdx = -1;
       this.viewer.scene.screenSpaceCameraController.enableInputs = true;
       const r = this.routes.find((x) => x.id === this.selectedId);
-      if (r && this.dragMoved) this.afterEdit(r);
+      if (r && this.dragMoved) {
+        if (r.legs) for (const k of [dragged - 1, dragged]) if (r.legs[k]) this.requestLeg(r, r.legs[k]);
+        this.afterEdit(r);
+      }
     }, T.LEFT_UP);
 
     this.handler.setInputAction((e: { position: Cesium.Cartesian2 }) => {
       if (this.mode === 'edit') {
         const i = handleIdx(e.position);
         const r = this.routes.find((x) => x.id === this.selectedId);
-        if (i >= 0 && r && r.points.length > 2) { this.snapshot(); r.points.splice(i, 1); this.afterEdit(r); }
+        if (i < 0 || !r) return;
+        if (r.anchors && r.legs) {
+          if (r.anchors.length <= 2) return;
+          this.snapshot();
+          for (const k of removeAnchor(r, i)) this.requestLeg(r, r.legs[k]);
+          this.rebuild(r);
+          this.afterEdit(r);
+        } else if (r.points.length > 2) { this.snapshot(); r.points.splice(i, 1); this.afterEdit(r); }
       } else if (this.mode === 'draw' && this.draft && this.draft.points.length) {
         this.undo(); // right-click undoes the last point while drawing
       }
@@ -447,6 +567,7 @@ export class RouteManager {
     r.stats = undefined;
     this.save();
     this.refreshLine(r);
+    this.renderOverlays();
     this.renderHandles();
     this.renderList();
     this.renderStats(r);

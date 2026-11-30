@@ -33,6 +33,15 @@ Back: [[Mountain-map-index]]
 - **Bundle:** Cesium split into its own chunk (4.2 MB); the app chunk is 40 KB, so updates do not re-download Cesium (`/assets` cached as immutable).
 - **Tests added:** Vitest unit tests (25) and live Waymarked Trails tests (4); browser UI test with 21 checks (scratch script, not in the repo).
 
+### 2026-11-30: snap to trails
+- **New:** while drawing, the line between two clicks follows hiking trails (BRouter public server, `hiking-mountain` profile, `src/router.ts`). A "Snap to trails" checkbox (remembered) sets the mode of each new stretch, so off-trail parts (glacier, scramble) can be drawn straight in the same route.
+- **Data model:** drawn routes keep the clicks (`anchors`) and the stretches between them (`legs`, each `snap` / `failed`); `points` is still the full line, so stats, profile and GPX are unchanged. Old routes, GPX imports and searched routes have no anchors and edit as before.
+- **Edit mode on drawn routes:** handles only on the clicks; dragging re-routes the two neighbouring stretches on release (no requests while dragging); Shift+click splits a stretch; right-click deletes a click and the merged stretch keeps the earlier stretch's mode.
+- **Failures:** server down / no trail near a click (BRouter HTTP 400, 403 outside its data, 15 s timeout) -> stretch drawn straight, dashed pink, message "No trail found". Off-trail stretches are dashed white.
+- **Spike before building (2026-11-30):** BRouter answers with CORS `*`, 0.2-0.4 s for 5-23 km, 292 points with elevation for Les Houches -> Col de Voza. Its 403 "Please, retry later!" was the answer for a point outside its data, not rate limiting.
+- **Bug found in self-review:** an elevation run still in flight could write heights onto the re-indexed points after a trail answer arrived; fixed by invalidating the run when a stretch changes.
+- **Tests:** 34 unit tests (9 new), 6 live tests (2 new BRouter), browser test 22/22 checks against the production build (draw, toggle, undo, delete/drag/insert in Edit mode, server down, reload, GPX export, 0 CSP violations). Design and plan: `docs/superpowers/`.
+
 ## Lessons
 - Public OSM-related servers are unreliable: always cache, retry, fall back, and show errors.
 - Test in a real browser: several bugs only appeared there.

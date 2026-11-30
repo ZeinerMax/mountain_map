@@ -3,11 +3,11 @@
 
 ## Commands
 - `npm install`, `npm run dev` (localhost:5173), `npm run build` (tsc + vite), `npm run preview` (serves dist/ with the production headers from vercel.json)
-- `npm test` (Vitest unit tests), `npm run test:live` (real Waymarked Trails API)
+- `npm test` (Vitest unit tests), `npm run test:live` (real Waymarked Trails + BRouter APIs)
 - Keys in `.env` (copy `.env.example`): `VITE_MAPTILER_KEY`, `VITE_TRACESTRACK_KEY`. Never commit `.env`.
 
 ## Structure
-`src/`: base.ts (import first), config.ts, map.ts, routes.ts, routeData.ts, profile.ts, geo.ts, gpx.ts, huts.ts, hud.ts, search.ts, wmt.ts, poi.ts, coords.ts, overpass.ts, style.css; `index.html` holds all UI markup. `vercel.json`: security headers (new external hosts must be added to the CSP `connect-src`/`img-src`).
+`src/`: base.ts (import first), config.ts, map.ts, routes.ts, routeData.ts, router.ts (BRouter, snap to trails), profile.ts, geo.ts, gpx.ts, huts.ts, hud.ts, search.ts, wmt.ts, poi.ts, coords.ts, overpass.ts, style.css; `index.html` holds all UI markup. `vercel.json`: security headers (new external hosts must be added to the CSP `connect-src`/`img-src`).
 
 ## Conventions
 - No hard-coded keys; all URLs in config.ts. Mark unverified facts with `ASSUMPTION`/`PARTLY VERIFIED` comments.

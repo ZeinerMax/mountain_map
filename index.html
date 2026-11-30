@@ -45,12 +45,14 @@
           <button id="btnDelete" disabled>Delete</button>
           <button id="btnUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
         </div>
+        <label title="New stretches follow hiking trails (BRouter). Switch off for glaciers, scrambles and pathless ground."><input type="checkbox" id="snapToggle" checked /> Snap to trails</label>
+        <p class="hint" id="snapStatus" aria-live="polite"></p>
         <div class="row">
           <button id="btnImport">Import GPX</button>
           <button id="btnExport" disabled>Export GPX</button>
           <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,text/xml" hidden />
         </div>
-        <p class="hint" id="routeHint">Draw: click to add points, double-click or Finish to end. Edit: drag points, right-click a point to delete it, Shift+click to insert. Undo: Ctrl+Z.</p>
+        <p class="hint" id="routeHint">Draw: click to add points, double-click or Finish to end. With Snap to trails on, the line follows paths; dashed stretches are straight (white: off-trail, pink: no trail found). Edit: drag points, right-click a point to delete it, Shift+click to insert. Undo: Ctrl+Z.</p>
         <ul id="routeList"></ul>
         <div id="routeStats"></div>
       </section>

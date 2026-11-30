@@ -1,6 +1,6 @@
 # Status and next steps
 Back: [[Mountain-map-index]]
-Updated: 2026-11-19
+Updated: 2026-11-30
 
 ## What works (browser-tested 2026-11-19 in headless Edge, production build with the production security headers)
 - 3D terrain, satellite base, Tracestrack Topo overlay with opacity and toggle; Detail selector.
@@ -8,6 +8,7 @@ Updated: 2026-11-19
 - Route loading: Waymarked Trails route details, 2.5-6.5 s including elevation (was 75-105 s via Overpass). Main line only, alternatives excluded. Overpass is the fallback.
   - Tour du Mont Blanc 162 km, ↗ 9,938 m (official ~170 km / ~10,000 m). West Highland Way 153 km (official 154).
 - Routes: draw/edit/delete, Shift+click insert (was broken, fixed), undo (button + Ctrl+Z, 30 steps), GPX import/export incl. waypoints, saved in localStorage. 21 automated UI checks pass.
+- Snap to trails (added 2026-11-30, **not deployed yet**, not committed): drawing follows trails via BRouter; "Snap to trails" checkbox for off-trail stretches; Edit mode re-routes changed stretches. Browser test 22/22 against the production build.
 - Compass, tilt, cursor coordinates/elevation/slope, scale bar.
 - Security headers (CSP etc.) in `vercel.json`; 0 CSP violations; `npm audit`: 0 vulnerabilities.
 - Unit tests: `npm test` (25), live API tests: `npm run test:live` (4).
@@ -21,6 +22,8 @@ Updated: 2026-11-19
 - Search index covers only the Alps (lat 43.5-48.3, lon 4.8-17.0). Unnamed huts missing.
 - CSP must allow `'unsafe-eval'`: Knockout (bundled in Cesium's widgets) evaluates strings at start-up. Everything else is strict.
 - Tracestrack usage terms unread.
+- Snap to trails depends on the single public BRouter server (fair-use terms unread). If it is down, stretches are drawn straight and marked.
+- Snapped stretches cannot be switched to straight after drawing (delete the click and redraw).
 
 ## TODO (decisions needed from the user in bold)
 1. Done 2026-11-19: both API keys restricted (see [[Data-sources]] for the Tracestrack format); 2FA on Vercel enabled by the user.
