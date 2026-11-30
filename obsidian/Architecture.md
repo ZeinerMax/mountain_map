@@ -10,7 +10,7 @@ CesiumJS + Vite + TypeScript, no UI framework. Reason: Cesium loads quantized-me
 | `base.ts` | sets `CESIUM_BASE_URL`, must be imported first |
 | `config.ts` | env keys, tile/terrain/Overpass URLs |
 | `map.ts` | Viewer, terrain, satellite base, Topo overlay, credits; `pickGround`, `flyToPlace` (terrain-aware fly-to, `FLY_RANGE_M` = 250), `terrainHeight`, detail presets (`DETAIL_LEVELS`) |
-| `routes.ts` | draw/edit/delete routes, undo, waypoint markers, stats, GPX import/export UI, localStorage; `addRoute()` used by search |
+| `routes.ts` | draw/edit/delete routes, undo, waypoint markers, stats, GPX import/export UI, localStorage; list click selects + flies there (`zoomTo`, terrain-aware); `addRoute()` used by search |
 | `sun.ts` | Sun panel: date/time -> Cesium clock, lighting + terrain shadows, Pick spot (skyline sampled every 2 deg to 30 km, terrain level 14/12/10 by distance) |
 | `sunCalc.ts`, `horizon.ts` | pure: sun position (NOAA), textbook sunrise/sunset; skyline angles with curvature + refraction, periods of direct sun |
 | `sunDome.ts` | 3D sun path: 'dome' around the spot when looking down (always on top, ray to spot) or 'sky' arc 30 km out from the camera when pitch > -30 deg (depth-tested, ridges hide it) |
