@@ -286,7 +286,7 @@ export class RouteManager {
   }
   private renderButtons() {
     const hasSel = !!this.routes.find((r) => r.id === this.selectedId);
-    $<HTMLButtonElement>('btnDraw').textContent = this.mode === 'draw' ? 'Cancel' : 'Draw';
+    $<HTMLButtonElement>('btnDraw').textContent = this.mode === 'draw' ? 'Cancel' : 'Draw route';
     $<HTMLButtonElement>('btnFinish').disabled = this.mode !== 'draw';
     $<HTMLButtonElement>('btnEdit').disabled = !hasSel && this.mode !== 'edit';
     $<HTMLButtonElement>('btnEdit').textContent = this.mode === 'edit' ? 'Done' : 'Edit';

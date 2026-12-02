@@ -9,109 +9,137 @@
 <body>
   <div id="cesiumContainer"></div>
 
+  <!-- First person ("Stand here") -->
   <div id="fpBar" hidden>
-    <button id="fpBack">✕ Back to map</button>
-    <span>Drag to look around · wheel or arrows to zoom/turn · Esc to go back</span>
+    <button id="fpBack" class="primary">Back to map</button>
+    <span>Drag to look around. Scroll to zoom. Esc goes back.</span>
   </div>
   <div id="fpSun" hidden>
     <div class="row">
-      <button id="fpPlay" title="Play the day">▶</button>
+      <button id="fpPlay" class="icon" title="Play the day">▶</button>
       <input type="range" id="fpTime" min="0" max="1435" step="5" aria-label="Time of day" />
       <b id="fpTimeLabel"></b>
     </div>
     <div class="row">
       <button id="fpFirst" title="Jump to the first sun at this spot and look at it"></button>
       <button id="fpLast" title="Jump to the last sun at this spot and look at it"></button>
-      <span id="fpNoSun" hidden>No direct sun at this spot on this day</span>
+      <span id="fpNoSun" hidden>No direct sun here on this day</span>
     </div>
   </div>
 
   <div id="banner" hidden></div>
 
   <div id="search" role="search">
-    <input type="search" id="searchInput" placeholder="Search peaks, huts, bivouacs, routes worldwide…" autocomplete="off" spellcheck="false" aria-label="Search" />
+    <svg class="search-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+    <input type="search" id="searchInput" placeholder="Search a peak, hut or route" autocomplete="off" spellcheck="false" aria-label="Search" />
     <div id="searchStatus" hidden></div>
     <ul id="suggest" role="listbox" hidden></ul>
   </div>
 
-  <aside id="panel">
-    <button id="panelToggle" aria-label="Toggle panel">☰</button>
-    <div id="panelBody">
-      <h1>mountain_map</h1>
+  <!-- Tool rail: one tool open at a time -->
+  <nav id="rail" aria-label="Tools">
+    <a class="mark" href="./" title="mountain_map" aria-label="mountain_map, reload">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26 13 9l5 8 3-4 8 13Z" /></svg>
+    </a>
+    <button class="tool" data-tool="layers" aria-controls="pane-layers" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5Z" /><path d="m2.5 12.5 9.5 5 9.5-5" /><path d="m2.5 17 9.5 5 9.5-5" /></svg>
+      <span>Map</span>
+    </button>
+    <button class="tool" data-tool="routes" aria-controls="pane-routes" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="19" r="2.2" /><circle cx="19" cy="5" r="2.2" /><path d="M7 18c6 0 2-7 7-8s3-3 3-3" /></svg>
+      <span>Routes</span>
+    </button>
+    <button class="tool" data-tool="sun" aria-controls="pane-sun" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></svg>
+      <span>Sun</span>
+    </button>
+    <button class="tool" data-tool="huts" aria-controls="pane-huts" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 12 5l9 15Z" /><path d="M10 20v-4.5h4V20" /></svg>
+      <span>Huts</span>
+    </button>
+  </nav>
 
-      <section>
-        <h2>Layers</h2>
-        <label><input type="checkbox" id="ovToggle" checked /> Tracestrack Topo overlay</label>
-        <label>Opacity <input type="range" id="ovOpacity" min="0" max="1" step="0.05" value="0.85" /></label>
-        <label><input type="checkbox" id="baseToggle" checked /> Satellite base (MapTiler)</label>
-        <label>Detail
-          <select id="detailSelect" title="Higher detail re-renders more while you move">
-            <option value="low">Low (steady, fastest)</option>
-            <option value="medium">Medium</option>
-            <option value="high">High (sharpest, re-renders most)</option>
-          </select>
-        </label>
-      </section>
+  <aside id="panel" hidden>
+    <section class="pane" id="pane-layers" hidden>
+      <header><h2>Map</h2><button class="close icon" aria-label="Close">✕</button></header>
+      <label class="switch"><span>Satellite imagery</span><input type="checkbox" id="baseToggle" checked /></label>
+      <label class="switch"><span>Topo map with trails</span><input type="checkbox" id="ovToggle" checked /></label>
+      <label class="field">Topo strength <input type="range" id="ovOpacity" min="0" max="1" step="0.05" value="0.85" /></label>
+      <label class="field" title="Higher detail looks sharper but redraws more while you move">Detail
+        <select id="detailSelect">
+          <option value="low">Low, smoothest</option>
+          <option value="medium">Medium</option>
+          <option value="high">High, sharpest</option>
+        </select>
+      </label>
+    </section>
 
-      <section>
-        <h2>Routes</h2>
-        <div class="row">
-          <button id="btnDraw">Draw</button>
-          <button id="btnFinish" disabled>Finish</button>
-          <button id="btnEdit" disabled>Edit</button>
-          <button id="btnDelete" disabled>Delete</button>
-          <button id="btnUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
-        </div>
-        <label title="New stretches follow hiking trails (BRouter). Switch off for glaciers, scrambles and pathless ground."><input type="checkbox" id="snapToggle" checked /> Snap to trails</label>
-        <p class="hint" id="snapStatus" aria-live="polite"></p>
-        <div class="row">
-          <button id="btnImport">Import GPX</button>
-          <button id="btnExport" disabled>Export GPX</button>
-          <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,text/xml" hidden />
-        </div>
-        <p class="hint" id="routeHint">Draw: click to add points, double-click or Finish to end. With Snap to trails on, the line follows paths; dashed stretches are straight (white: off-trail, pink: no trail found). Edit: drag points, right-click a point to delete it, Shift+click to insert. Undo: Ctrl+Z.</p>
-        <ul id="routeList"></ul>
-        <div id="routeStats"></div>
-      </section>
+    <section class="pane" id="pane-routes" hidden>
+      <header><h2>Routes</h2><button class="close icon" aria-label="Close">✕</button></header>
+      <div class="row actions">
+        <button id="btnDraw" class="primary">Draw route</button>
+        <button id="btnFinish" disabled>Finish</button>
+        <button id="btnEdit" disabled>Edit</button>
+        <button id="btnUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
+        <button id="btnDelete" disabled class="danger">Delete</button>
+      </div>
+      <p class="hint" id="routeHint">Click the map to add points, double-click to finish. While editing: drag a point to move it, right-click to remove it, Shift+click a line to add one.</p>
+      <label class="switch" title="New stretches follow hiking trails. Switch off for glaciers, scrambles and pathless ground."><span>Follow trails</span><input type="checkbox" id="snapToggle" checked /></label>
+      <p class="hint" id="snapStatus" aria-live="polite"></p>
+      <div id="routeStats"></div>
+      <ul id="routeList"></ul>
+      <div class="row quiet">
+        <button id="btnImport" class="link">Import GPX</button>
+        <button id="btnExport" class="link" disabled>Export GPX</button>
+        <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,text/xml" hidden />
+      </div>
+    </section>
 
-      <section>
-        <h2>Sun</h2>
-        <label title="Terrain lit by the sun and mountains casting shadows for the date and time below. Heavier on slow devices."><input type="checkbox" id="sunToggle" /> Show sun &amp; shadows</label>
-        <div class="row">
-          <input type="date" id="sunDate" aria-label="Date" />
-          <button id="sunPlay" title="Play the day">▶</button>
-          <button id="sunPick" title="Click a spot on the map to get its real first and last sun">Pick spot</button>
-          <button id="sunStand" title="First-person view from the picked spot, with sun and shadows" disabled>👁 Stand here</button>
-        </div>
-        <label>Time <input type="range" id="sunTime" min="0" max="1435" step="5" aria-label="Time of day" /> <b id="sunTimeLabel"></b></label>
-        <p class="hint">Satellite photos keep the shadows from when they were taken; the Topo layer is faded while the sun is on.</p>
-        <p class="hint" id="domeMode"></p>
-        <div id="sunResult" aria-live="polite"></div>
-        <canvas id="skyline" hidden></canvas>
-        <p class="hint" id="skylineInfo"></p>
-      </section>
+    <section class="pane" id="pane-sun" hidden>
+      <header><h2>Sun</h2><button class="close icon" aria-label="Close">✕</button></header>
+      <label class="switch" title="Lights the terrain and casts mountain shadows for the date and time below. Heavier on slow devices."><span>Sun and shadows</span><input type="checkbox" id="sunToggle" /></label>
+      <div class="row">
+        <input type="date" id="sunDate" aria-label="Date" />
+        <button id="sunPlay" class="icon" title="Play the day">▶</button>
+      </div>
+      <div class="row time">
+        <input type="range" id="sunTime" min="0" max="1435" step="5" aria-label="Time of day" />
+        <b id="sunTimeLabel"></b>
+      </div>
+      <div class="row actions">
+        <button id="sunPick" title="Click a spot on the map to get its real first and last sun">Pick spot</button>
+        <button id="sunStand" class="primary" title="Look around from the picked spot" disabled>Stand here</button>
+      </div>
+      <div id="sunResult" aria-live="polite"></div>
+      <canvas id="skyline" hidden></canvas>
+      <p class="hint" id="skylineInfo"></p>
+      <p class="hint" id="domeMode"></p>
+      <p class="hint">Satellite photos keep the shadows from when they were taken.</p>
+    </section>
 
-      <section>
-        <h2>Huts &amp; bivouacs</h2>
-        <div class="row">
-          <input type="search" id="hutFilter" placeholder="Filter by name…" />
-          <button id="btnHuts">Search view</button>
-        </div>
-        <p class="hint" id="hutStatus"></p>
-        <ul id="hutList"></ul>
-      </section>
-    </div>
+    <section class="pane" id="pane-huts" hidden>
+      <header><h2>Huts and bivouacs</h2><button class="close icon" aria-label="Close">✕</button></header>
+      <div class="row">
+        <button id="btnHuts" class="primary">Find in this view</button>
+      </div>
+      <p class="hint" id="hutStatus"></p>
+      <input type="search" id="hutFilter" placeholder="Filter by name" aria-label="Filter huts by name" />
+      <ul id="hutList"></ul>
+    </section>
   </aside>
 
-  <div id="compass" title="Click to reset north">
+  <div id="compass" title="Click to face north">
     <svg viewBox="-50 -50 100 100" id="compassSvg">
       <circle r="46" class="ring" />
-      <g id="needle"><polygon points="0,-40 7,0 -7,0" class="n" /><polygon points="0,40 7,0 -7,0" class="s" /><text y="-26" class="lbl">N</text></g>
-    </svg>
-    <div id="compassText">0° · pitch -90°</div>
-    <div class="row">
-      <button id="tiltUp" title="Tilt up (towards horizon)">⤒</button>
-      <button id="tiltDown" title="Tilt down (towards top view)">⤓</button>
+      <g id="needle"><polygon points="0,-38 8,0 -8,0" class="n" /><polygon points="0,38 8,0 -8,0" class="s" /></g>    </svg>
+    <div id="compassText"></div>
+    <div class="tilt">
+      <button id="tiltUp" class="icon" title="Tilt towards the horizon" aria-label="Tilt towards the horizon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+      </button>
+      <button id="tiltDown" class="icon" title="Tilt towards top view" aria-label="Tilt towards top view">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
     </div>
   </div>
 
@@ -123,9 +151,9 @@
   </div>
 
   <div id="infobar">
-    <span id="ibCoord">–</span>
     <span id="ibEle">elev –</span>
     <span id="ibSlope">slope –</span>
+    <span id="ibCoord">–</span>
     <span id="ibScale"><i id="scaleBar"></i> <b id="scaleLabel"></b></span>
   </div>
 

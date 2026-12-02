@@ -1,4 +1,8 @@
 import './base';
+import '@fontsource/barlow/400.css';
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow-semi-condensed/600.css';
 import './style.css';
 import { createMap, loadDetail, setDetail, type DetailLevel } from './map';
 import { RouteManager } from './routes';
@@ -38,8 +42,24 @@ const sun = initSun(ctx);
 initCompass(ctx.viewer);
 initInfoBar(ctx.viewer);
 
-// Mobile panel toggle
-$('panelToggle').onclick = () => $('panel').classList.toggle('collapsed');
-if (window.innerWidth < 700) $('panel').classList.add('collapsed');
+// Tool rail: one drawer open at a time; clicking the open tool (or ✕) closes it. Remembered between visits.
+const TOOL_KEY = 'mountainMap.tool';
+const panel = $('panel');
+const tools = [...document.querySelectorAll<HTMLButtonElement>('#rail .tool')];
+function openTool(name: string | null) {
+  for (const b of tools) {
+    const on = b.dataset.tool === name;
+    b.setAttribute('aria-expanded', String(on));
+    $(`pane-${b.dataset.tool}`).hidden = !on;
+  }
+  panel.hidden = !name;
+  document.body.classList.toggle('drawer-open', !!name);
+  try { if (name) localStorage.setItem(TOOL_KEY, name); else localStorage.removeItem(TOOL_KEY); } catch { /* storage blocked */ }
+}
+for (const b of tools) b.onclick = () => openTool(b.getAttribute('aria-expanded') === 'true' ? null : b.dataset.tool!);
+for (const c of panel.querySelectorAll<HTMLButtonElement>('.pane .close')) c.onclick = () => openTool(null);
+let lastTool: string | null = null;
+try { lastTool = localStorage.getItem(TOOL_KEY); } catch { /* storage blocked */ }
+openTool(window.innerWidth >= 700 && tools.some((b) => b.dataset.tool === lastTool) ? lastTool : null);
 
 (window as unknown as { mountainMap: unknown }).mountainMap = { ...ctx, routes, huts, sun }; // handy for console debugging and browser tests

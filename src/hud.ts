@@ -3,6 +3,7 @@ import { pickGround } from './map';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const deg = Cesium.Math.toDegrees;
+const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 /** Compass + pitch/tilt controls. Heading/pitch come straight from the Cesium camera. */
 export function initCompass(viewer: Cesium.Viewer) {
@@ -10,7 +11,9 @@ export function initCompass(viewer: Cesium.Viewer) {
   const update = () => {
     const h = deg(viewer.camera.heading), p = deg(viewer.camera.pitch);
     needle.setAttribute('transform', `rotate(${(-h).toFixed(1)})`);
-    text.textContent = `${Math.round((h + 360) % 360)}° · pitch ${Math.round(p)}°`;
+    const bearing = Math.round((h + 360) % 360) % 360;
+    text.textContent = `${POINTS[Math.round(bearing / 45) % 8]} ${bearing}°`;
+    text.title = `Tilt ${Math.round(p)}°`;
   };
   viewer.scene.postRender.addEventListener(update);
 
