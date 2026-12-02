@@ -74,6 +74,9 @@ export function initSun(ctx: MapCtx) {
   viewer.clock.shouldAnimate = false;
   const dome = createSunDome(viewer);
   const standBtn = $<HTMLButtonElement>('sunStand');
+  // Time controls repeated at the bottom of the first-person view (the side panel is hidden there).
+  const fpTime = $<HTMLInputElement>('fpTime'), fpLabel = $('fpTimeLabel'), fpPlay = $<HTMLButtonElement>('fpPlay');
+  const fpFirst = $<HTMLButtonElement>('fpFirst'), fpLast = $<HTMLButtonElement>('fpLast');
 
   const today = new Date();
   const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -87,6 +90,8 @@ export function initSun(ctx: MapCtx) {
   function applyTime() {
     const t = time();
     label.textContent = `${hhmm(t)} ${tzName(t)}`;
+    fpTime.value = slider.value;
+    fpLabel.textContent = `${t.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${hhmm(t)}`;
     viewer.clock.currentTime = Cesium.JulianDate.fromDate(t);
     chart.setTime(t);
     refreshDome();
@@ -164,11 +169,14 @@ export function initSun(ctx: MapCtx) {
 
   /* ---------- play ---------- */
   let timer = 0;
-  const stop = () => { clearInterval(timer); timer = 0; play.textContent = '▶'; play.title = 'Play the day'; };
+  const playUi = (on: boolean) => {
+    for (const b of [play, fpPlay]) { b.textContent = on ? '❚❚' : '▶'; b.title = on ? 'Pause' : 'Play the day'; }
+  };
+  const stop = () => { clearInterval(timer); timer = 0; playUi(false); };
   play.onclick = () => {
     if (timer) { stop(); return; }
     if (Number(slider.value) >= 1435) slider.value = '0';
-    play.textContent = '❚❚'; play.title = 'Pause';
+    playUi(true);
     timer = window.setInterval(() => {
       const v = Number(slider.value) + 5;
       if (v > 1435) { stop(); return; }
@@ -203,6 +211,7 @@ export function initSun(ctx: MapCtx) {
     const dayEnd = localDayStart(new Date(day.getTime() + 36 * 3600000));
     chart.show({ sky, lat, lon, dayStart: day, dayEnd });
     chart.setTime(time());
+    if (fp.active) updateFpSun();
     refreshDome();
   }
 
@@ -258,6 +267,8 @@ export function initSun(ctx: MapCtx) {
     standing = on;
     document.body.classList.toggle('fp', on);
     $('fpBar').hidden = !on;
+    $('fpSun').hidden = !on;
+    if (on) updateFpSun();
     if (on) {
       sunWasOn = toggle.checked;
       if (!toggle.checked) { toggle.checked = true; applyLighting(); }
@@ -270,6 +281,30 @@ export function initSun(ctx: MapCtx) {
     fp.enter(spot, facing(time(), day, spot.lat, spot.lon));
   }
   standBtn.onclick = stand;
+  fpTime.oninput = () => { slider.value = fpTime.value; applyTime(); };
+  fpPlay.onclick = () => play.click();
+  /** First/last sun buttons: jump the slider there (rounded into the sun period) and look at the sun. */
+  function updateFpSun() {
+    const iv = spot ? sunIntervals(spot.sky, day, spot.lat, spot.lon) : [];
+    $('fpNoSun').hidden = iv.length > 0;
+    fpFirst.hidden = fpLast.hidden = !iv.length;
+    if (!iv.length || !spot) return;
+    const s0 = spot;
+    const jump = (t: Date, btn: HTMLButtonElement, label: string, round: (x: number) => number) => {
+      btn.textContent = label;
+      btn.onclick = () => {
+        if (timer) stop();
+        const mins = (t.getTime() - day.getTime()) / 60000;
+        slider.value = String(Math.min(1435, Math.max(0, round(mins / 5) * 5)));
+        applyTime();
+        const p = sunPosition(time(), s0.lat, s0.lon);
+        fp.face({ heading: p.azimuth, pitch: Math.min(15, Math.max(-5, p.altitude - 3)) });
+      };
+    };
+    const first = iv[0].start, last = iv[iv.length - 1].end;
+    jump(first, fpFirst, `☀ First sun ${hhmm(first)}`, Math.ceil);
+    jump(last, fpLast, `Last sun ${hhmm(last)} ☀`, Math.floor);
+  }
   $<HTMLButtonElement>('fpBack').onclick = () => fp.exit();
 
   /* ---------- wiring ---------- */

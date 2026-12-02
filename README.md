@@ -182,3 +182,7 @@ Notes for resuming: `obsidian/`, `CLAUDE.md`.
 - **Problem found in testing:** on a steep spot finer terrain tiles arrived after the flight and the ground rose ~7 m above the camera. **Fix:** while standing, the eye is held 2 m above the ground rendered under it, every frame.
 - **Tests:** 3 unit tests (`tests/firstPerson.test.ts`), browser check 13/14; the one miss (map drag right after Esc) passed in 3 separate runs and is a headless timing issue.
 - **Known:** satellite photos look blurry at eye level; distant ridges and the skyline are the useful part.
+
+### 2026-12-02 (later): time controls in "Stand here"
+- **New:** a bar at the bottom of the first-person view with play, the time slider and the date/time (synced with the Sun panel), plus "First sun" / "Last sun" buttons: they jump to the real first/last sun at the spot (rounded into the sun period, e.g. 12:21 -> 12:25) and turn the view to the sun. The elevation profile is hidden meanwhile.
+- **Check:** Chamonix town, 21 Dec: "First sun 12:21" shows the sun just clearing the ridge. Browser check 9/9.

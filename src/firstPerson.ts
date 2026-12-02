@@ -112,5 +112,10 @@ export function createFirstPerson(viewer: Cesium.Viewer, onChange: (active: bool
     onChange(false);
   }
 
-  return { enter, exit, get active() { return active; } };
+  /** Turn the head towards a direction (degrees); no-op outside first person. */
+  function face(dir: { heading: number; pitch: number }) {
+    if (active && !flying) look(Cesium.Math.toRadians(dir.heading), Cesium.Math.toRadians(dir.pitch));
+  }
+
+  return { enter, exit, face, get active() { return active; } };
 }

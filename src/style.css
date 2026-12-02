@@ -107,4 +107,12 @@ a { color: var(--accent); }
 #fpBar[hidden] { display: none; }
 #fpBar span { color: var(--fg2); }
 body.fp #search, body.fp #panel { display: none; }
-@media (max-width: 600px) { #fpBar span { display: none; } }
+#fpSun { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); z-index: 20; width: min(640px, calc(100vw - 32px));
+  background: var(--bg); color: var(--fg); padding: 8px 12px; border-radius: 8px; box-shadow: 0 2px 8px #0005; display: flex; flex-direction: column; gap: 6px; }
+#fpSun[hidden] { display: none; }
+#fpSun .row { display: flex; gap: 8px; align-items: center; }
+#fpSun input[type=range] { flex: 1; min-width: 0; }
+#fpSun #fpTimeLabel { min-width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
+#fpSun #fpNoSun { color: var(--fg2); font-size: 12px; }
+body.fp #profile { display: none; }
+@media (max-width: 600px) { #fpBar span { display: none; } #fpSun { bottom: 64px; } }

@@ -11,7 +11,7 @@ Updated: 2026-12-02
 - Snap to trails (added and deployed 2026-11-30, commit `b059eef`): drawing follows trails via BRouter; "Snap to trails" checkbox for off-trail stretches; Edit mode re-routes changed stretches. Browser test 22/22 against the production build.
 - Sun panel (added and deployed 2026-11-30, commit `d5c4de4`): date/time slider, sun lighting + terrain shadows, real first/last sun + skyline chart for a picked spot, 3D sun-path dome. Browser test 13/13.
 - Routes list (2026-12-01, commit `78bdcac`): clicking a route name flies to a tilted view of the whole route; zoom-to-route samples terrain first so the camera is never underground.
-- "Stand here" first-person view from a picked spot with sun and shadows (2026-12-02): drag to look, wheel to zoom, Esc back. Browser test 13/14 (see [[Dev-log]]).
+- "Stand here" first-person view from a picked spot with sun and shadows (2026-12-02): drag to look, wheel to zoom, Esc back; time slider, play and First/Last sun buttons in the view. Browser test 13/14 (see [[Dev-log]]).
 - Compass, tilt, cursor coordinates/elevation/slope, scale bar.
 - Security headers (CSP etc.) in `vercel.json`; 0 CSP violations; `npm audit`: 0 vulnerabilities.
 - Unit tests: `npm test` (25), live API tests: `npm run test:live` (4).

@@ -13,6 +13,18 @@
     <button id="fpBack">✕ Back to map</button>
     <span>Drag to look around · wheel or arrows to zoom/turn · Esc to go back</span>
   </div>
+  <div id="fpSun" hidden>
+    <div class="row">
+      <button id="fpPlay" title="Play the day">▶</button>
+      <input type="range" id="fpTime" min="0" max="1435" step="5" aria-label="Time of day" />
+      <b id="fpTimeLabel"></b>
+    </div>
+    <div class="row">
+      <button id="fpFirst" title="Jump to the first sun at this spot and look at it"></button>
+      <button id="fpLast" title="Jump to the last sun at this spot and look at it"></button>
+      <span id="fpNoSun" hidden>No direct sun at this spot on this day</span>
+    </div>
+  </div>
 
   <div id="banner" hidden></div>
 
