@@ -5,6 +5,7 @@ import { buildSkyline, sunIntervals, type Skyline } from './horizon';
 import { localDayStart, sunPosition, sunTimes } from './sunCalc';
 import { initSkylineChart } from './skylineChart';
 import { createSunDome } from './sunDome';
+import { createFirstPerson, facing } from './firstPerson';
 
 /*
  * "Sun" panel: date + time slider drive Cesium's clock (sun position, terrain lighting and shadows), and
@@ -22,9 +23,9 @@ const AZ_STEP = 2, MAX_DIST = 30000, MIN_DIST = 30, N_DIST = 45, EYE = 1.7;
 const SKY_PITCH_DEG = 30, SKY_RADIUS_M = 30000;
 const levelFor = (d: number) => (d <= 3000 ? 14 : d <= 10000 ? 12 : 10);
 
-let picking = false;
-/** True while the next map click is meant for "Pick spot" (other click handlers ignore it). */
-export const isSunPicking = () => picking;
+let picking = false, standing = false;
+/** True while map clicks belong to the Sun panel ("Pick spot" or the first-person view); other handlers ignore them. */
+export const isSunPicking = () => picking || standing;
 
 /** Point `dist` metres from (lon, lat) towards azimuth `az` (great circle). */
 function destination(lon: number, lat: number, az: number, dist: number): { lon: number; lat: number } {
@@ -72,6 +73,7 @@ export function initSun(ctx: MapCtx) {
   const chart = initSkylineChart($<HTMLCanvasElement>('skyline'), $('skylineInfo'));
   viewer.clock.shouldAnimate = false;
   const dome = createSunDome(viewer);
+  const standBtn = $<HTMLButtonElement>('sunStand');
 
   const today = new Date();
   const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -181,6 +183,7 @@ export function initSun(ctx: MapCtx) {
   let pickVersion = 0;
 
   function renderSpot() {
+    standBtn.disabled = !spot;
     if (!spot) { result.textContent = ''; chart.show(undefined); refreshDome(); return; }
     const { lon, lat, sky, ground } = spot;
     const iv = sunIntervals(sky, day, lat, lon);
@@ -215,6 +218,7 @@ export function initSun(ctx: MapCtx) {
         heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
     });
+    standBtn.disabled = true;
     result.textContent = 'Reading the terrain around the spot…';
     chart.show(undefined);
     try {
@@ -248,6 +252,26 @@ export function initSun(ctx: MapCtx) {
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && picking) setPicking(false); });
 
+  /* ---------- first person ("Stand here") ---------- */
+  let sunWasOn = false;
+  const fp = createFirstPerson(viewer, (on) => {
+    standing = on;
+    document.body.classList.toggle('fp', on);
+    $('fpBar').hidden = !on;
+    if (on) {
+      sunWasOn = toggle.checked;
+      if (!toggle.checked) { toggle.checked = true; applyLighting(); }
+    } else if (!sunWasOn && toggle.checked) { toggle.checked = false; applyLighting(); }
+    refreshDome();
+  });
+  function stand() {
+    if (!spot) return;
+    if (picking) setPicking(false);
+    fp.enter(spot, facing(time(), day, spot.lat, spot.lon));
+  }
+  standBtn.onclick = stand;
+  $<HTMLButtonElement>('fpBack').onclick = () => fp.exit();
+
   /* ---------- wiring ---------- */
   toggle.onchange = applyLighting;
   slider.oninput = applyTime;
@@ -262,5 +286,5 @@ export function initSun(ctx: MapCtx) {
   applyTime();
   applyLighting();
 
-  return { pickAt, dome }; // exposed for browser tests via window.mountainMap
+  return { pickAt, dome, stand, firstPerson: fp }; // exposed for browser tests via window.mountainMap
 }

@@ -65,6 +65,12 @@ Back: [[Mountain-map-index]]
 - **New:** clicking a route's name in the Routes list selects it and flies to a tilted (-45 deg) view of the whole route, keeping the current heading, at least 1.5 km away.
 - **Fix:** zoom-to-route ignored terrain height, so short routes in high valleys put the camera underground (921 m in the Dolomites). `zoomTo` in `routes.ts` now samples terrain along the route first (also used by GPX import and search). Measured: camera ~1160 m above ground for the same route.
 
+### 2026-12-02: "Stand here" first-person view
+- **New:** after "Pick spot", the Sun panel's "👁 Stand here" button flies to the spot at eye height (2 m above the rendered ground), facing the sun at the slider time (sunrise direction at night, south in polar night). Sun & shadows switch on (and back off on exit if they were off); the sun path shows as the sky arc. Drag turns the head in place, wheel narrows the field of view (8-100 deg), arrow keys turn (Shift = 15 deg). Esc or "Back to map" flies back to the previous view. Search and side panel hide meanwhile; map clicks are ignored by route drawing. `src/firstPerson.ts`.
+- **Problem found in testing:** on a steep spot finer terrain tiles arrived after the flight and the ground rose ~7 m above the camera. **Fix:** while standing, the eye is held 2 m above the ground rendered under it, every frame.
+- **Tests:** 3 unit tests (`tests/firstPerson.test.ts`), browser check 13/14; the one miss (map drag right after Esc) passed in 3 separate runs and is a headless timing issue.
+- **Known:** satellite photos look blurry at eye level; distant ridges and the skyline are the useful part.
+
 ## Lessons
 - Public OSM-related servers are unreliable: always cache, retry, fall back, and show errors.
 - Test in a real browser: several bugs only appeared there.

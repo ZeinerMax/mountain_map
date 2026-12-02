@@ -9,6 +9,11 @@
 <body>
   <div id="cesiumContainer"></div>
 
+  <div id="fpBar" hidden>
+    <button id="fpBack">✕ Back to map</button>
+    <span>Drag to look around · wheel or arrows to zoom/turn · Esc to go back</span>
+  </div>
+
   <div id="banner" hidden></div>
 
   <div id="search" role="search">
@@ -64,6 +69,7 @@
           <input type="date" id="sunDate" aria-label="Date" />
           <button id="sunPlay" title="Play the day">▶</button>
           <button id="sunPick" title="Click a spot on the map to get its real first and last sun">Pick spot</button>
+          <button id="sunStand" title="First-person view from the picked spot, with sun and shadows" disabled>👁 Stand here</button>
         </div>
         <label>Time <input type="range" id="sunTime" min="0" max="1435" step="5" aria-label="Time of day" /> <b id="sunTimeLabel"></b></label>
         <p class="hint">Satellite photos keep the shadows from when they were taken; the Topo layer is faded while the sun is on.</p>

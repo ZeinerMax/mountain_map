@@ -16,6 +16,7 @@ CesiumJS + Vite + TypeScript, no UI framework. Reason: Cesium loads quantized-me
 | `sunDome.ts` | 3D sun path: 'dome' around the spot when looking down (always on top, ray to spot) or 'sky' arc 30 km out from the camera when pitch > -30 deg (depth-tested, ridges hide it) |
 | `skylineChart.ts` | canvas chart: skyline + sun path + slider time |
 | `router.ts` | BRouter client for snap to trails: `routeLeg(a, b)`, 15 s timeout, in-memory cache |
+| `firstPerson.ts` | "Stand here": eye-level camera at the picked spot, look-around controls, eye held above the rendered ground; `facing()` start direction |
 | `routeData.ts` | route/waypoint/leg types (`anchors` + `legs` for drawn routes, `points` always the full line), leg split/merge/join, validation of saved data (`sanitizeRoutes`), compact serialisation, deep clone for undo |
 | `wmt.ts` | Waymarked Trails route details -> main line (alternatives skipped, unsorted stretches reordered) |
 | `profile.ts` | elevation profile canvas with hover marker |
