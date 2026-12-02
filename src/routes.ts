@@ -135,8 +135,10 @@ export class RouteManager {
     }
     const s = this.undoStack.pop();
     if (!s) return;
-    this.dragIdx = -1;
-    this.viewer.scene.screenSpaceCameraController.enableInputs = true;
+    if (this.dragIdx >= 0) { // only undo our own drag lock; don't unlock e.g. first-person "Stand here"
+      this.dragIdx = -1;
+      this.viewer.scene.screenSpaceCameraController.enableInputs = true;
+    }
     this.routes = s.routes;
     for (const r of this.routes) this.statsVersion.set(r.id, (this.statsVersion.get(r.id) ?? 0) + 1); // drop in-flight stats
     this.save();

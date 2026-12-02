@@ -46,16 +46,22 @@ export function createFirstPerson(viewer: Cesium.Viewer, onChange: (active: bool
   };
   window.addEventListener('keydown', onKey);
 
-  // Finer terrain tiles keep arriving after the flight (on steep ground the surface can rise or drop several
-  // metres), so hold the eye EYE_M above the ground actually rendered under the camera, every frame.
+  // Locked in place: every frame, pin the eye to the spot, EYE_M above the ground actually rendered there (finer
+  // terrain tiles keep arriving after the flight, so the surface can rise or drop several metres). Whatever moved
+  // the camera (another flyTo from search/huts/routes, compass orbit, re-enabled camera inputs, modifier+drag),
+  // only heading and pitch survive. Camera inputs are forced off every frame for the same reason.
   let spotPos: Cesium.Cartographic | undefined;
+  let spotHeight = 0;
   viewer.scene.preRender.addEventListener(() => {
     if (!active || !spotPos || flying) return;
+    ssc.enableInputs = false;
     const g = viewer.scene.globe.getHeight(spotPos);
-    if (g == null) return;
-    const want = g + EYE_M;
-    if (Math.abs(cam.positionCartographic.height - want) < 0.05) return;
-    cam.setView({ destination: Cesium.Cartesian3.fromRadians(spotPos.longitude, spotPos.latitude, want), orientation: { heading: cam.heading, pitch: cam.pitch, roll: 0 } });
+    if (g != null) spotHeight = g + EYE_M;
+    const want = Cesium.Cartesian3.fromRadians(spotPos.longitude, spotPos.latitude, spotHeight);
+    if (Cesium.Cartesian3.distance(cam.positionWC, want) < 0.05 && Math.abs(cam.roll) < 1e-6) return;
+    cam.cancelFlight();
+    cam.setView({ destination: want, orientation: { heading: cam.heading, pitch: cam.pitch, roll: 0 } });
+    viewer.scene.requestRender();
   });
   let flying = false;
 
@@ -68,6 +74,7 @@ export function createFirstPerson(viewer: Cesium.Viewer, onChange: (active: bool
     const rendered = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(spot.lon, spot.lat));
     const h = Math.max(spot.ground, rendered ?? -Infinity) + EYE_M;
     spotPos = Cesium.Cartographic.fromDegrees(spot.lon, spot.lat);
+    spotHeight = h;
     flying = true;
     const landed = () => { flying = false; viewer.scene.requestRender(); };
     cam.flyTo({
@@ -79,9 +86,15 @@ export function createFirstPerson(viewer: Cesium.Viewer, onChange: (active: bool
     handler?.destroy();
     handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
     let drag: Cesium.Cartesian2 | undefined;
-    handler.setInputAction((e: { position: Cesium.Cartesian2 }) => { drag = e.position.clone(); }, Cesium.ScreenSpaceEventType.LEFT_DOWN);
-    handler.setInputAction(() => { drag = undefined; }, Cesium.ScreenSpaceEventType.LEFT_UP);
-    handler.setInputAction((e: { endPosition: Cesium.Cartesian2 }) => {
+    // Cesium delivers events made with Shift/Ctrl/Alt held ONLY to actions registered with that modifier, so
+    // register every action for each one: dragging looks around no matter which key is held.
+    const MODS = [undefined, Cesium.KeyboardEventModifier.SHIFT, Cesium.KeyboardEventModifier.CTRL, Cesium.KeyboardEventModifier.ALT];
+    const on = <A extends Function>(action: A, type: Cesium.ScreenSpaceEventType) => {
+      for (const m of MODS) handler!.setInputAction(action as never, type, m);
+    };
+    on((e: { position: Cesium.Cartesian2 }) => { drag = e.position.clone(); }, Cesium.ScreenSpaceEventType.LEFT_DOWN);
+    on(() => { drag = undefined; }, Cesium.ScreenSpaceEventType.LEFT_UP);
+    on((e: { endPosition: Cesium.Cartesian2 }) => {
       if (!drag) return;
       const c = viewer.scene.canvas;
       // Drag the view like grabbing the landscape: one canvas width = the horizontal field of view.
@@ -91,7 +104,7 @@ export function createFirstPerson(viewer: Cesium.Viewer, onChange: (active: bool
       drag = e.endPosition.clone();
       look(cam.heading - (dx / c.clientWidth) * hfov, cam.pitch + (dy / c.clientHeight) * vfov);
     }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
-    handler.setInputAction((delta: number) => {
+    on((delta: number) => {
       frustum.fov = Cesium.Math.clamp((frustum.fov ?? DEFAULT_FOV) * Math.exp(-delta / 1200), FOV_MIN, FOV_MAX);
       viewer.scene.requestRender();
     }, Cesium.ScreenSpaceEventType.WHEEL);
