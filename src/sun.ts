@@ -6,6 +6,7 @@ import { localDayStart, sunPosition, sunTimes } from './sunCalc';
 import { initSkylineChart } from './skylineChart';
 import { createSunDome } from './sunDome';
 import { createFirstPerson, facing } from './firstPerson';
+import type { NearSample, Ray } from './bivouac';
 
 /*
  * "Sun" panel: date + time slider drive Cesium's clock (sun position, terrain lighting and shadows), and
@@ -36,10 +37,20 @@ function destination(lon: number, lat: number, az: number, dist: number): { lon:
   return { lon: Cesium.Math.toDegrees(l2), lat: Cesium.Math.toDegrees(p2) };
 }
 
+// Fine ring around the spot for the ground slope (bivouac rating): 16 directions at these distances.
+const NEAR_DIST = [5, 10, 20], NEAR_AZ = 16;
+
+export interface SpotTerrain { sky: Skyline; ground: number; rays: Ray[]; near: NearSample[] }
+
 /** Terrain skyline around a spot. Throws when the ground height itself cannot be read (no terrain). */
-async function sampleSkyline(tp: Cesium.TerrainProvider, lon: number, lat: number): Promise<{ sky: Skyline; ground: number }> {
-  const [c0] = await Cesium.sampleTerrainMostDetailed(tp, [Cesium.Cartographic.fromDegrees(lon, lat)]);
+async function sampleSkyline(tp: Cesium.TerrainProvider, lon: number, lat: number): Promise<SpotTerrain> {
+  const nearPts = NEAR_DIST.flatMap((d) => Array.from({ length: NEAR_AZ }, (_, i) => {
+    const az = (i * 360) / NEAR_AZ, p = destination(lon, lat, az, d);
+    return { az, d, c: Cesium.Cartographic.fromDegrees(p.lon, p.lat) };
+  }));
+  const [c0] = await Cesium.sampleTerrainMostDetailed(tp, [Cesium.Cartographic.fromDegrees(lon, lat), ...nearPts.map((x) => x.c)]);
   if (!Number.isFinite(c0.height)) throw new Error('no terrain height here');
+  const near = nearPts.filter((x) => Number.isFinite(x.c.height)).map((x) => ({ az: x.az, d: x.d, h: x.c.height }));
   const dists = Array.from({ length: N_DIST }, (_, i) => MIN_DIST * (MAX_DIST / MIN_DIST) ** (i / (N_DIST - 1)));
   const byLevel = new Map<number, { az: number; d: number; c: Cesium.Cartographic }[]>();
   for (let az = 0; az < 360; az += AZ_STEP) {
@@ -62,8 +73,13 @@ async function sampleSkyline(tp: Cesium.TerrainProvider, lon: number, lat: numbe
     }
   }
   const ground = c0.height;
-  return { sky: buildSkyline(ground + EYE, [...rays].map(([az, samples]) => ({ az, samples }))), ground };
+  const rayList = [...rays].map(([az, samples]) => ({ az, samples }));
+  return { sky: buildSkyline(ground + EYE, rayList), ground, rays: rayList, near };
 }
+
+/** What the rest of the app sees of the picked spot (the bivouac panel listens to it). */
+export type Spot = { lon: number; lat: number; day: Date } & SpotTerrain;
+export type SpotState = { status: 'none' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; spot: Spot };
 
 export function initSun(ctx: MapCtx) {
   const { viewer } = ctx;
@@ -186,12 +202,16 @@ export function initSun(ctx: MapCtx) {
   };
 
   /* ---------- spot ---------- */
-  let spot: { lon: number; lat: number; ground: number; sky: Skyline } | undefined;
+  let spot: ({ lon: number; lat: number } & SpotTerrain) | undefined;
   let marker: Cesium.Entity | undefined;
   let pickVersion = 0;
+  let spotState: SpotState = { status: 'none' };
+  const spotListeners: ((s: SpotState) => void)[] = [];
+  const emit = (s: SpotState) => { spotState = s; for (const f of spotListeners) f(s); };
 
   function renderSpot() {
     standBtn.disabled = !spot;
+    if (spot) emit({ status: 'ready', spot: { ...spot, day } });
     if (!spot) { result.textContent = ''; chart.show(undefined); refreshDome(); return; }
     const { lon, lat, sky, ground } = spot;
     const iv = sunIntervals(sky, day, lat, lon);
@@ -230,6 +250,7 @@ export function initSun(ctx: MapCtx) {
     standBtn.disabled = true;
     result.textContent = 'Reading the terrain around the spot…';
     chart.show(undefined);
+    emit({ status: 'loading' });
     try {
       const s = await sampleSkyline(viewer.terrainProvider, lon, lat);
       if (ver !== pickVersion) return;
@@ -239,15 +260,21 @@ export function initSun(ctx: MapCtx) {
       if (ver !== pickVersion) return;
       spot = undefined;
       result.textContent = `Could not read the terrain here (${(e as Error).message}). Try again or pick another spot.`;
+      emit({ status: 'error', message: (e as Error).message });
     }
   }
 
+  // Every "Pick spot" button (Sun panel, Bivy panel) shares one picking state.
+  const pickButtons = () => document.querySelectorAll<HTMLButtonElement>('[data-pick-spot]');
   const setPicking = (on: boolean) => {
     picking = on;
-    pickBtn.classList.toggle('active', on);
-    pickBtn.textContent = on ? 'Click the map…' : 'Pick spot';
+    for (const b of pickButtons()) {
+      b.classList.toggle('active', on);
+      b.textContent = on ? 'Click the map…' : (b.dataset.pickSpot || 'Pick spot');
+    }
     $('cesiumContainer').style.cursor = on ? 'crosshair' : '';
   };
+  for (const b of pickButtons()) if (b !== pickBtn) b.onclick = () => setPicking(!picking);
   pickBtn.onclick = () => setPicking(!picking);
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   handler.setInputAction((e: { position: Cesium.Cartesian2 }) => {
@@ -321,5 +348,8 @@ export function initSun(ctx: MapCtx) {
   applyTime();
   applyLighting();
 
-  return { pickAt, dome, stand, firstPerson: fp }; // exposed for browser tests via window.mountainMap
+  /** Listen to the picked spot (called at once with the current state, then on every pick or date change). */
+  function onSpot(f: (s: SpotState) => void) { spotListeners.push(f); f(spotState); }
+
+  return { pickAt, dome, stand, onSpot, firstPerson: fp }; // exposed for browser tests via window.mountainMap
 }

@@ -53,6 +53,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></svg>
       <span>Sun</span>
     </button>
+    <button class="tool" data-tool="bivy" aria-controls="pane-bivy" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z" /></svg>
+      <span>Bivy</span>
+    </button>
     <button class="tool" data-tool="huts" aria-controls="pane-huts" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 12 5l9 15Z" /><path d="M10 20v-4.5h4V20" /></svg>
       <span>Huts</span>
@@ -107,7 +111,7 @@
         <b id="sunTimeLabel"></b>
       </div>
       <div class="row actions">
-        <button id="sunPick" title="Click a spot on the map to get its real first and last sun">Pick spot</button>
+        <button id="sunPick" data-pick-spot="Pick spot" title="Click a spot on the map to get its real first and last sun">Pick spot</button>
         <button id="sunStand" class="primary" title="Look around from the picked spot" disabled>Stand here</button>
       </div>
       <div id="sunResult" aria-live="polite"></div>
@@ -115,6 +119,16 @@
       <p class="hint" id="skylineInfo"></p>
       <p class="hint" id="domeMode"></p>
       <p class="hint">Satellite photos keep the shadows from when they were taken.</p>
+    </section>
+
+    <section class="pane" id="pane-bivy" hidden>
+      <header><h2>Bivouac spot</h2><button class="close icon" aria-label="Close">✕</button></header>
+      <p class="hint" id="bivyIntro">Pick a spot to see whether it works for a night out without a tent: how flat the ground is, how sheltered from wind, and how the sunset and sunrise look.</p>
+      <div class="row actions">
+        <button id="bivyPick" data-pick-spot="Pick a spot">Pick a spot</button>
+        <button id="bivyStand" class="primary" title="Look around from the picked spot" disabled>Stand here</button>
+      </div>
+      <div id="bivyResult" aria-live="polite"></div>
     </section>
 
     <section class="pane" id="pane-huts" hidden>

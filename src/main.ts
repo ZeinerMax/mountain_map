@@ -10,6 +10,7 @@ import { HutSearch } from './huts';
 import { initSearch } from './search';
 import { initCompass, initInfoBar } from './hud';
 import { initSun } from './sun';
+import { initBivyPanel } from './bivyPanel';
 import { MAPTILER_KEY, TRACESTRACK_KEY } from './config';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -39,6 +40,7 @@ const routes = new RouteManager(ctx);
 const huts = new HutSearch(ctx.viewer);
 initSearch(huts, routes, ctx.viewer);
 const sun = initSun(ctx);
+initBivyPanel(sun);
 initCompass(ctx.viewer);
 initInfoBar(ctx.viewer);
 
