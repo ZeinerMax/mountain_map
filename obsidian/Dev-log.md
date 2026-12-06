@@ -75,6 +75,30 @@ Back: [[Mountain-map-index]]
 - **New:** a bar at the bottom of the first-person view with play, the time slider and the date/time (synced with the Sun panel), plus "First sun" / "Last sun" buttons: they jump to the real first/last sun at the spot (rounded into the sun period, e.g. 12:21 -> 12:25) and turn the view to the sun. The elevation profile is hidden meanwhile.
 - **Check:** Chamonix town, 21 Dec: "First sun 12:21" shows the sun just clearing the ridge. Browser check 9/9.
 
+### 2026-12-02 (later): "Stand here" locks you in place
+- **Problem:** in first person you could still move away: the per-frame hold only corrected the height, route undo (Ctrl+Z) switched camera inputs back on, search/hut/route-zoom/compass buttons flew or orbited the camera away, and drags with Shift/Ctrl/Alt held never reached the look-around handler (Cesium only delivers modified events to actions registered with that modifier).
+- **Fix:** every frame the camera is pinned to the spot at eye height; any other flight is cancelled and camera inputs are forced off, only heading and pitch survive. Drag and wheel are registered for every modifier. Undo only switches camera inputs back on when it ends a route-point drag. Commit `814cc49`.
+- **Check:** unit tests pass; not browser-tested.
+- **Side effect:** clicking a search result or hut while standing does nothing; press Esc first.
+
+### 2026-12-02 (later): calmer UI
+- **Why:** the single side panel showed every control of every feature at once (layers, routes, sun, huts with long hints).
+- **New layout:** a slim tool rail (Map, Routes, Sun, Bivy, Huts) opens one drawer at a time, remembered in localStorage; on phones it becomes a bottom tab bar with a sheet. Routes show only the actions that apply right now (disabled buttons are hidden); the long route hint only shows while drawing or editing. Checkboxes became switches, copy is plainer, the compass shows a bearing ("NW 315°", tilt in its tooltip).
+- **Look:** granite glass panels, one accent (trail-blaze red), a red-white-red waymark stripe beside the active tool. Barlow + Barlow Semi Condensed from `@fontsource` (self-hosted, so the CSP `font-src 'self'` covers it).
+- **Kept:** every element id the code uses. Canvas charts read `--fg`, `--fg2`, `--accent`, `--accent-fill`, `--grid`; `--fg2` must stay 6-digit hex because the skyline chart appends an alpha.
+- **Check:** screenshots (headless Chrome, production build) at 1440 px light/dark and 390 px. Found and fixed: search icon behind the input, credits hidden behind the phone tab bar. Commit `df69d91`.
+- **Known:** on phones an open drawer partly covers the credit bar.
+
+### 2026-12-03: Bivy tool (rate a spot for a night out)
+- **New:** "Bivy" tool rates the picked spot for a bivouac without a tent: Ground, Wind cover, Sunset and sunrise, each with a 4-step meter, the measured value and a one-line explanation. Shares "Pick spot" with the Sun tool (one picking state, `data-pick-spot` buttons) and has its own "Stand here". `src/bivouac.ts` (pure scoring), `src/bivyPanel.ts` (panel); `sun.ts` now keeps the raw terrain rays and a fine ring of samples and publishes the spot via `onSpot()`.
+- **Terrain resolution (measured):** sampling the MapTiler mesh at 1 m steps at four Alpine sites showed a vertex every ~3-10 m on rough ground and ~20 m on smooth ground. So slope is measured over a ~20 m patch; body-scale unevenness (boulders, small steps, hollows) is not measurable, and the panel says so.
+- **Ground:** least-squares plane through samples within 10 m (16 directions at 5 and 10 m), rated on the whole degrees shown: <=5 Good, <=10 Okay, <=20 Poor, above Bad. Warns about a drop within 20 m (>=30° and 15° steeper than the patch). No source gives a sleeping angle in degrees: limits are a judgement from accessible tent pads (max 2 %, ~1°), state guides (2-5 %), bivouac guides (flat ground is the top criterion) and the user's own calibration (10° alright, 40° unsleepable).
+- **Wind cover:** Winstral's maximum upwind slope (Sx) per 2° direction from the terrain within 300 m, seen 0.5 m above the ground; sheltered when >= 5°. Rating by sheltered share: >=75 % Good, 50 Okay, 25 Poor. `assessWind(shelter, weights)` takes per-direction weights so a wind simulator/forecast can plug in later; today all directions count the same.
+- **Sunset and sunrise:** skyline height towards the flat-horizon sunset/sunrise azimuth (<=1° Good, 3 Okay, 8 Poor, above or no sun Bad) plus the minutes lost (or gained on a high spot) against a flat horizon; overall = average rounded half up, so one great end gives Okay. Uses the Sun tool's date.
+- **Bugs found in the live check:** a summit (skyline below 0°) was described as losing sun instead of gaining it; a boundary slope of 10.000001° rated Poor while showing "10°".
+- **Check (3 Dec, live terrain):** Eiger summit: 25° Bad, wind 11 % Bad, sun Good. Lauterbrunnen valley side: 11° Poor, wind 37 % Poor, sun Bad (gone at 13:08). Kleine Scheidegg: 13° Poor, 46 % Poor, sun Bad. 15 new unit tests (64 total). Commit `0b741b2`.
+- **Known:** in wide valleys the walls are often beyond 300 m, so the floor reads as exposed (true for cross winds, harsh along the valley); the planned wind simulator should handle this.
+
 ## Lessons
 - Public OSM-related servers are unreliable: always cache, retry, fall back, and show errors.
 - Test in a real browser: several bugs only appeared there.

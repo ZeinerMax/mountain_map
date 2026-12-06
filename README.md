@@ -4,6 +4,16 @@
 
 3D hiking/mountaineering map: MapTiler Terrain 3D (Cesium quantized mesh) + Tracestrack Topo overlay (OSM-based, tourist paths).
 
+## What you can do
+Each tool sits in the rail on the left and opens on its own (bottom tab bar on phones).
+- **Search** (top bar): peaks, huts, bivouacs and shelters in the Alps, hiking routes worldwide, or coordinates.
+- **Map:** satellite imagery, Topo map with trails and its strength, render detail.
+- **Routes:** draw a route that follows trails (or straight off-trail), edit, undo, import/export GPX; distance, ascent/descent and an elevation profile.
+- **Sun:** sun and terrain shadows for any date and time; pick a spot to get its real first and last sun behind the mountains.
+- **Bivy:** pick a spot to rate it for a night out without a tent: how flat the ground is, how sheltered from wind, and how the sunset and sunrise look.
+- **Stand here:** look around at eye level from the picked spot, with the sun moving through the day.
+- **Huts:** find huts and bivouacs in the current view.
+
 ## Run
 ```
 cp .env.example .env     # then fill in the keys (Windows: copy .env.example .env)
@@ -26,8 +36,9 @@ CesiumJS + Vite + TypeScript, no UI framework. Cesium natively loads quantized-m
 | `config.ts` | env keys, tile/terrain/Overpass URLs |
 | `map.ts` | Viewer, terrain, satellite base, Topo overlay, credits, `pickGround` |
 | `routes.ts` | draw/edit/delete routes, snap to trails, undo (button + Ctrl+Z), GPX waypoint markers, stats, GPX import/export UI, localStorage |
-| `sun.ts` | Sun panel: date/time slider -> Cesium clock, lighting + terrain shadows, "Pick spot" (terrain skyline sampling), "Stand here" |
-| `firstPerson.ts` | first-person view at the picked spot (eye height, look-around controls, `facing()`) |
+| `sun.ts` | Sun panel: date/time slider -> Cesium clock, lighting + terrain shadows, "Pick spot" (terrain skyline sampling + fine ring for slope, shared with the Bivy panel via `onSpot()`), "Stand here" |
+| `bivouac.ts`, `bivyPanel.ts` | Bivy panel: rates the picked spot for a night out without a tent (ground slope, wind cover, sunset/sunrise); scoring is pure and unit-tested |
+| `firstPerson.ts` | first-person view at the picked spot (eye height, look-around controls, camera locked to the spot, `facing()`) |
 | `sunCalc.ts`, `horizon.ts` | sun position + textbook sunrise/sunset; skyline angles (curvature, refraction) and periods of direct sun |
 | `sunDome.ts` | 3D sun path: dome around the spot (looking down) or sky arc from the camera (looking towards the horizon) |
 | `skylineChart.ts` | skyline chart with the day's sun path |
@@ -61,6 +72,9 @@ Also: `vercel.json` (security headers incl. Content-Security-Policy, cache heade
 | GPX import/export incl. waypoints, localStorage | browser-tested 2026-11-19 |
 | Sun & shadows for a date/time; real first/last sun + skyline chart at a picked spot; 3D sun-path dome | browser-tested 2026-11-30 (13 automated checks) |
 | Snap to trails (BRouter) with off-trail toggle, re-routing in Edit mode | browser-tested 2026-11-30 (22 automated checks) |
+| "Stand here" first-person view, locked in place | view browser-tested 2026-12-02; lock (2026-12-02) unit-tested only |
+| Tool rail UI (one drawer at a time, bottom tab bar on phones) | checked in screenshots 2026-12-02 (1440 px light/dark, 390 px) |
+| Bivy rating: ground slope, wind cover, sunset/sunrise for a picked spot | checked on live terrain 2026-12-03 (3 spots), 15 unit tests |
 | Route search + loading (Waymarked Trails, Overpass fallback) | browser-tested 2026-11-19: 2.5-6.5 s; TMB 162 km / ↗ 9,938 m |
 | Hut search + markers + details (current view) | implemented; untested against live Overpass |
 | Global search bar with suggestions (peaks, huts, bivouacs from local Alps index; routes worldwide) | implemented and browser-tested 2026-11-18 (16/17 automated checks; 1 failure was an Overpass timeout) |
@@ -186,3 +200,17 @@ Notes for resuming: `obsidian/`, `CLAUDE.md`.
 ### 2026-12-02 (later): time controls in "Stand here"
 - **New:** a bar at the bottom of the first-person view with play, the time slider and the date/time (synced with the Sun panel), plus "First sun" / "Last sun" buttons: they jump to the real first/last sun at the spot (rounded into the sun period, e.g. 12:21 -> 12:25) and turn the view to the sun. The elevation profile is hidden meanwhile.
 - **Check:** Chamonix town, 21 Dec: "First sun 12:21" shows the sun just clearing the ridge. Browser check 9/9.
+
+### 2026-12-02 (later): "Stand here" locks you in place
+- **Problem:** you could still move in first person: the per-frame hold only fixed the height, Ctrl+Z (route undo) re-enabled camera inputs, search/hut/route/compass buttons flew the camera away, and drags with Shift/Ctrl/Alt never reached the look-around handler.
+- **Fix:** the camera is pinned to the spot every frame (other flights cancelled, inputs off); drag/wheel registered for every modifier; undo only re-enables inputs after a route-point drag. Unit tests pass; not browser-tested.
+
+### 2026-12-02 (later): calmer UI
+- **New:** tool rail (Map, Routes, Sun, Bivy, Huts) with one drawer at a time, bottom tab bar on phones; only applicable route actions shown; switches instead of checkboxes; plainer copy; compass shows a bearing. Granite glass panels, one trail-blaze red accent, Barlow type (self-hosted via `@fontsource`).
+- **Check:** screenshots at 1440 px (light/dark) and 390 px. Known: on phones an open drawer partly covers the credit bar.
+
+### 2026-12-03: Bivy tool
+- **New:** rates the picked spot for a bivouac without a tent: **Ground** (plane-fit slope over ~20 m; <=5° Good, <=10° Okay, <=20° Poor, above Bad; drop-off warning), **Wind cover** (Winstral maximum upwind slope per direction within 300 m, sheltered when >= 5°; takes per-direction weights for a future wind simulator), **Sunset and sunrise** (skyline height towards the setting/rising sun and minutes of sun lost or gained).
+- **Terrain resolution (measured):** the MapTiler mesh has a vertex every ~3-10 m on rough and ~20 m on smooth ground, so body-scale unevenness is not measurable; the panel says so.
+- **Sources / judgement:** no source gives a sleeping angle in degrees; limits are anchored on accessible tent pads (max 2 %), state guides (2-5 %), bivouac guides (flat ground first) and the user's calibration (10° alright, 40° not). Details in `obsidian/Data-sources.md`.
+- **Check (3 Dec, live terrain):** Eiger summit 25° Bad / wind 11 % Bad / sun Good; Lauterbrunnen valley side 11° Poor / 37 % Poor / sun Bad. Two text bugs found and fixed (summit gaining sun read as losing it; 10.000001° rated Poor while showing 10°).

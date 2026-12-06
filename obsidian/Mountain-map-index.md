@@ -5,7 +5,7 @@ Back: [[Home]]
 
 - Live: https://mountain-map.vercel.app
 - Repo: `ZeinerMax/mountain_map` (folder `C:\VS\Claude\Mountain_map`)
-- Last updated: 2026-11-30
+- Last updated: 2026-12-03
 
 ## Notes
 - [[Architecture]] - stack, files, how the pieces fit

@@ -1,6 +1,6 @@
 # Status and next steps
 Back: [[Mountain-map-index]]
-Updated: 2026-12-02
+Updated: 2026-12-03
 
 ## What works (browser-tested 2026-11-19 in headless Edge, production build with the production security headers)
 - 3D terrain, satellite base, Tracestrack Topo overlay with opacity and toggle; Detail selector.
@@ -12,9 +12,12 @@ Updated: 2026-12-02
 - Sun panel (added and deployed 2026-11-30, commit `d5c4de4`): date/time slider, sun lighting + terrain shadows, real first/last sun + skyline chart for a picked spot, 3D sun-path dome. Browser test 13/13.
 - Routes list (2026-12-01, commit `78bdcac`): clicking a route name flies to a tilted view of the whole route; zoom-to-route samples terrain first so the camera is never underground.
 - "Stand here" first-person view from a picked spot with sun and shadows (2026-12-02): drag to look, wheel to zoom, Esc back; time slider, play and First/Last sun buttons in the view. Browser test 13/14 (see [[Dev-log]]).
+- "Stand here" locks you in place (2026-12-02, commit `814cc49`): only looking around, whatever key is held. Unit-tested only.
+- Calmer UI (2026-12-02, commit `df69d91`): tool rail with one drawer at a time, bottom tab bar on phones, Barlow type, single red accent. Checked in screenshots (1440 px light/dark, 390 px).
+- Bivy tool (2026-12-03, commit `0b741b2`): rates a picked spot for a night out without a tent: Ground (slope), Wind cover (terrain shelter), Sunset and sunrise. Checked on live terrain at three spots; 15 unit tests.
 - Compass, tilt, cursor coordinates/elevation/slope, scale bar.
 - Security headers (CSP etc.) in `vercel.json`; 0 CSP violations; `npm audit`: 0 vulnerabilities.
-- Unit tests: `npm test` (25), live API tests: `npm run test:live` (4).
+- Unit tests: `npm test` (64), live API tests: `npm run test:live` (6).
 
 ## Deployment state
 - Live (https://mountain-map.vercel.app) is at commit `ea87383` (deployed 2026-11-19 with `vercel deploy --prod`). Verified on the live site: security headers present, 0 CSP violations, all tiles 200, Tour du Mont Blanc loads in ~6 s, 21/21 UI checks pass.
@@ -28,11 +31,16 @@ Updated: 2026-12-02
 - Snap to trails depends on the single public BRouter server (fair-use terms unread). If it is down, stretches are drawn straight and marked.
 - Sun: time zone is the browser's (wrong local times when looking at other continents); satellite photos have baked-in shadows; terrain shadows have some blocky edges. Winter/avalanche use (sun warming slopes, slope steepness) discussed but not decided.
 - Snapped stretches cannot be switched to straight after drawing (delete the click and redraw).
+- Stand here: search results, hut clicks etc. do nothing while standing (the lock cancels their flights); Esc first.
+- Phones: an open drawer partly covers the credit bar.
+- Bivy: slope is averaged over ~20 m (terrain mesh resolution), body-scale unevenness is invisible; wind cover uses terrain within 300 m only, so wide valley floors read as exposed; all wind directions weighted equally until a wind simulator exists. Rating limits are judgement calls (see [[Data-sources]]).
 
 ## TODO (decisions needed from the user in bold)
 1. Done 2026-11-19: both API keys restricted (see [[Data-sources]] for the Tracestrack format); 2FA on Vercel enabled by the user.
 2. More regions for the index (edit `REGIONS` in `scripts/build-index.mjs` and `src/poi.ts`), then rebuild (hours).
 3. Optional: let the user pick a route's alternatives (Waymarked Trails lists them as `appendices`).
 4. Judge the 250 m fly-to distance and Detail default on real hardware.
+5. Wind simulator for the Bivy tool: feed per-direction weights into `assessWind(shelter, weights)` in `src/bivouac.ts` (the panel needs no change). **Which wind data source?**
+6. Browser-test the "Stand here" lock and the new UI on real hardware; check the live deployment picked up commits `814cc49`, `df69d91`, `0b741b2`.
 
 Related: [[Dev-log]], [[Data-sources]], [[How-to-run-and-deploy]]
