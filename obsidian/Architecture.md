@@ -32,6 +32,7 @@ Tool rail on the left (`#rail`, buttons `.tool[data-tool]`) opens one drawer at 
 | `coords.ts` | coordinate parser (decimal, hemisphere letters, DMS) |
 | `overpass.ts` | shared Overpass client with fallback servers |
 | `hud.ts` | compass (bearing, e.g. "NW 315°") + tilt, cursor coords/elevation/slope, scale bar |
+| `renderOnDemand.ts` | Cesium `requestRenderMode` + the render triggers Cesium lacks (entity changes with a 1 s tail, data sources building, page input); returns `kick()` |
 | `scripts/build-index.mjs` | builds the search index from Overpass in 1 degree tiles |
 
 Other: `vercel.json` (security + cache headers, also served by `npm run preview`), `tests/` (Vitest).
@@ -42,6 +43,6 @@ Cesium is split into its own chunk (`build.rolldownOptions.output.codeSplitting`
 The CSP needs `'unsafe-eval'` because of Knockout inside Cesium (see [[Dev-log]] 2026-11-19).
 
 ## Rendering
-`globe.maximumScreenSpaceError` set by the Detail selector (Low 8 / Medium 4 default / High 2) and `tileCacheSize = 1000` so the map stops re-sharpening while moving. See [[Dev-log]].
+`globe.maximumScreenSpaceError` set by the Detail selector (Low 8 / Medium 4 default / High 2) and `tileCacheSize = 1000` so the map stops re-sharpening while moving (4000 while standing, see `STAND_TILE_CACHE` in `firstPerson.ts`). The scene renders on demand (`renderOnDemand.ts`): code that changes the scene without an entity or camera change must call `scene.requestRender()`. See [[Dev-log]].
 
 See [[Data-sources]] for where data comes from.

@@ -94,21 +94,34 @@ export function createSunDome(viewer: Cesium.Viewer) {
     rayDots.removeAll();
     ball = undefined;
   }
+  // The sun moves on every time step (Play: every 70 ms). Update the one billboard and the 40 ray dots in place;
+  // removing and re-adding the entity and dots each step rebuilt them every time.
+  const RAY_N = 40;
+  const DIM = Cesium.Color.WHITE.withAlpha(0.5);
   function drawSun(s: DomeState) {
-    clearSun();
     const p = sunPosition(s.now, s.center.lat, s.center.lon);
-    if (p.altitude < -1) return; // night: no sun to show
+    if (p.altitude < -1) { clearSun(); return; } // night: no sun to show
     const v = visible(s, s.now);
     const pos = at(s, p.azimuth, Math.max(0, p.altitude));
     const size = s.mode === 'sky' ? 64 : v ? 44 : 30;
-    ball = viewer.entities.add({
-      position: pos,
-      billboard: { image: img, width: size, height: size, color: v ? Cesium.Color.WHITE : Cesium.Color.WHITE.withAlpha(0.5), disableDepthTestDistance: depth(s) },
-    });
-    if (s.mode === 'sky') return; // no spot to point at
+    if (!ball) ball = viewer.entities.add({ position: pos, billboard: { image: img } });
+    ball.position = new Cesium.ConstantPositionProperty(pos);
+    const b = ball.billboard!;
+    b.width = new Cesium.ConstantProperty(size); b.height = new Cesium.ConstantProperty(size);
+    b.color = new Cesium.ConstantProperty(v ? Cesium.Color.WHITE : DIM);
+    b.disableDepthTestDistance = new Cesium.ConstantProperty(depth(s));
+    if (s.mode === 'sky') { rayDots.removeAll(); return; } // no spot to point at
     const base = Cesium.Cartesian3.fromDegrees(s.center.lon, s.center.lat, s.center.h);
-    for (let i = 1; i < 40; i++) dot(s, rayDots, Cesium.Cartesian3.lerp(pos, base, i / 40, new Cesium.Cartesian3()), v ? SUN : HIDDEN, v ? 3 : 2);
-    dot(s, rayDots, base, v ? SUN : HIDDEN, 8);
+    if (rayDots.length !== RAY_N) {
+      rayDots.removeAll();
+      for (let i = 0; i < RAY_N; i++) rayDots.add({ position: base });
+    }
+    const col = v ? SUN : HIDDEN;
+    for (let i = 1; i <= RAY_N; i++) {
+      const d = rayDots.get(i - 1), last = i === RAY_N; // the last dot marks the spot itself
+      d.position = last ? base : Cesium.Cartesian3.lerp(pos, base, i / RAY_N, new Cesium.Cartesian3()); // new object: the setter ignores an unchanged reference
+      d.color = col; d.pixelSize = last ? 8 : v ? 3 : 2; d.disableDepthTestDistance = depth(s);
+    }
   }
 
   return {

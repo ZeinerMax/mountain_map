@@ -15,6 +15,7 @@ const SUN = '#ffb300';
 export function initSkylineChart(canvas: HTMLCanvasElement, info: HTMLElement) {
   const ctx = canvas.getContext('2d')!;
   let data: SkyData | undefined;
+  let sunPath: ReturnType<typeof path> = []; // depends only on `data`: computed once per spot/date, not per redraw
   let now: Date | undefined;
   let hoverAz: number | undefined;
   const PAD = { l: 30, r: 8, t: 8, b: 16 };
@@ -33,12 +34,15 @@ export function initSkylineChart(canvas: HTMLCanvasElement, info: HTMLElement) {
   function draw() {
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    if (!w || !h) return; // hidden (Sun drawer closed): nothing to draw; the ResizeObserver redraws when it shows
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     if (!data) return;
     const d = data;
-    const sun = path(d);
+    const sun = sunPath;
     // Azimuth range: at least E..W, widened to the day's sunrise/sunset directions.
     azLo = Math.max(0, Math.min(90, ...sun.map((p) => p.az)) - 15);
     azHi = Math.min(360, Math.max(270, ...sun.map((p) => p.az)) + 15);
@@ -109,7 +113,7 @@ export function initSkylineChart(canvas: HTMLCanvasElement, info: HTMLElement) {
   new ResizeObserver(draw).observe(canvas);
 
   return {
-    show(d?: SkyData) { data = d; hoverAz = undefined; canvas.hidden = !d; requestAnimationFrame(() => { draw(); setInfo(); }); },
+    show(d?: SkyData) { data = d; sunPath = d ? path(d) : []; hoverAz = undefined; canvas.hidden = !d; requestAnimationFrame(() => { draw(); setInfo(); }); },
     setTime(t: Date) { now = t; if (data) draw(); },
   };
 }

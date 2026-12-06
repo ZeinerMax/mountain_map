@@ -53,6 +53,7 @@ CesiumJS + Vite + TypeScript, no UI framework. Cesium natively loads quantized-m
 | `scripts/build-index.mjs` | builds the index from Overpass in 1 degree tiles (resumable, cache in `.cache/`, splits failing tiles) |
 | `overpass.ts` | shared Overpass client with fallback servers |
 | `hud.ts` | compass + tilt, cursor coords/elevation/slope, scale bar |
+| `renderOnDemand.ts` | renders only when something changes (Cesium request-render mode plus triggers for entity changes, background geometry and page input) |
 
 Also: `vercel.json` (security headers incl. Content-Security-Policy, cache headers; also applied by `npm run preview`), `tests/` (Vitest).
 
@@ -214,3 +215,9 @@ Notes for resuming: `obsidian/`, `CLAUDE.md`.
 - **Terrain resolution (measured):** the MapTiler mesh has a vertex every ~3-10 m on rough and ~20 m on smooth ground, so body-scale unevenness is not measurable; the panel says so.
 - **Sources / judgement:** no source gives a sleeping angle in degrees; limits are anchored on accessible tent pads (max 2 %), state guides (2-5 %), bivouac guides (flat ground first) and the user's calibration (10° alright, 40° not). Details in `obsidian/Data-sources.md`.
 - **Check (3 Dec, live terrain):** Eiger summit 25° Bad / wind 11 % Bad / sun Good; Lauterbrunnen valley side 11° Poor / 37 % Poor / sun Bad. Two text bugs found and fixed (summit gaining sun read as losing it; 10.000001° rated Poor while showing 10°).
+
+### 2026-12-07: smoother rendering, "Stand here" keeps what it loaded
+- **Stand here:** a full turn at High detail needs ~2060 tiles but Cesium kept only 1000, so everything behind you was freed and reloaded on each turn. The cache limit is now 4000 while standing (2500 on devices reporting <= 4 GB RAM) and back to 1000 on exit. Measured second full turn: **1050 -> 0** tile downloads.
+- **Render on demand:** the scene was redrawn every frame even when idle; now only on change (0 frames while idle, all interactions still draw).
+- **Sun time step** (Play): sun path in the skyline chart cached, 3D sun marker moved instead of re-created: **3.47 -> 1.64 ms** JS per step. Also fewer compass DOM writes, reused profile hover marker, trailing scale-bar update.
+- Measured in headless Chrome with software rendering; frame rate on real GPUs not measured. 72 unit tests pass (8 new).

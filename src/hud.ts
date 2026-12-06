@@ -8,12 +8,16 @@ const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 /** Compass + pitch/tilt controls. Heading/pitch come straight from the Cesium camera. */
 export function initCompass(viewer: Cesium.Viewer) {
   const needle = $('needle'), text = $('compassText');
+  // Runs after every rendered frame: touch the DOM only when the shown values change (style/layout work otherwise).
+  let lastRot = '', lastText = '', lastTilt = '';
   const update = () => {
     const h = deg(viewer.camera.heading), p = deg(viewer.camera.pitch);
-    needle.setAttribute('transform', `rotate(${(-h).toFixed(1)})`);
+    const rot = `rotate(${(-h).toFixed(1)})`;
+    if (rot !== lastRot) { needle.setAttribute('transform', rot); lastRot = rot; }
     const bearing = Math.round((h + 360) % 360) % 360;
-    text.textContent = `${POINTS[Math.round(bearing / 45) % 8]} ${bearing}°`;
-    text.title = `Tilt ${Math.round(p)}°`;
+    const t = `${POINTS[Math.round(bearing / 45) % 8]} ${bearing}°`, tilt = `Tilt ${Math.round(p)}°`;
+    if (t !== lastText) { text.textContent = t; lastText = t; }
+    if (tilt !== lastTilt) { text.title = tilt; lastTilt = tilt; }
   };
   viewer.scene.postRender.addEventListener(update);
 
@@ -73,11 +77,19 @@ export function initInfoBar(viewer: Cesium.Viewer) {
   // Scale bar: ground distance across 100 px at the bottom centre of the view.
   const bar = $('scaleBar'), label = $('scaleLabel');
   const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1e6];
-  let last = 0;
+  // At most every 300 ms while rendering, plus one trailing update: the scene renders only on change, so the last
+  // frame of a camera move may fall inside the 300 ms and nothing would update the bar afterwards.
+  let last = 0, trailing = 0;
   viewer.scene.postRender.addEventListener(() => {
     const now = performance.now();
-    if (now - last < 300) return;
+    if (now - last < 300) {
+      if (!trailing) trailing = window.setTimeout(() => { trailing = 0; last = performance.now(); updateScale(); }, 300 - (now - last));
+      return;
+    }
     last = now;
+    updateScale();
+  });
+  function updateScale() {
     const c = viewer.scene.canvas, y = c.clientHeight - 60, x = c.clientWidth / 2;
     const a = pickGround(viewer, new Cesium.Cartesian2(x - 50, y)), b = pickGround(viewer, new Cesium.Cartesian2(x + 50, y));
     if (!a || !b) { label.textContent = ''; bar.style.width = '0'; return; }
@@ -85,5 +97,5 @@ export function initInfoBar(viewer: Cesium.Viewer) {
     const m = [...nice].reverse().find((v) => v <= dist) ?? nice[0];
     bar.style.width = `${(m / dist) * 100}px`;
     label.textContent = m >= 1000 ? `${m / 1000} km` : `${m} m`;
-  });
+  }
 }

@@ -12,10 +12,12 @@ import { initCompass, initInfoBar } from './hud';
 import { initSun } from './sun';
 import { initBivyPanel } from './bivyPanel';
 import { MAPTILER_KEY, TRACESTRACK_KEY } from './config';
+import { enableRenderOnDemand } from './renderOnDemand';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const ctx = createMap();
+const kickRender = enableRenderOnDemand(ctx.viewer);
 
 // Missing-key banner (keys come from .env, see .env.example).
 const missing = [!MAPTILER_KEY && 'VITE_MAPTILER_KEY (3D terrain + satellite)', !TRACESTRACK_KEY && 'VITE_TRACESTRACK_KEY (Topo overlay)'].filter(Boolean);
@@ -64,4 +66,4 @@ let lastTool: string | null = null;
 try { lastTool = localStorage.getItem(TOOL_KEY); } catch { /* storage blocked */ }
 openTool(window.innerWidth >= 700 && tools.some((b) => b.dataset.tool === lastTool) ? lastTool : null);
 
-(window as unknown as { mountainMap: unknown }).mountainMap = { ...ctx, routes, huts, sun }; // handy for console debugging and browser tests
+(window as unknown as { mountainMap: unknown }).mountainMap = { ...ctx, routes, huts, sun, kickRender }; // handy for console debugging and browser tests

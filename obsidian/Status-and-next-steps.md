@@ -15,9 +15,10 @@ Updated: 2026-12-03
 - "Stand here" locks you in place (2026-12-02, commit `814cc49`): only looking around, whatever key is held. Unit-tested only.
 - Calmer UI (2026-12-02, commit `df69d91`): tool rail with one drawer at a time, bottom tab bar on phones, Barlow type, single red accent. Checked in screenshots (1440 px light/dark, 390 px).
 - Bivy tool (2026-12-03, commit `0b741b2`): rates a picked spot for a night out without a tent: Ground (slope), Wind cover (terrain shelter), Sunset and sunrise. Checked on live terrain at three spots; 15 unit tests.
+- Smoother rendering and "Stand here" keeps what it loaded (2026-12-07): second full turn at High detail 1050 -> 0 tile downloads; scene renders only on change; Sun time step 3.47 -> 1.64 ms. Measured headless; not yet felt on real hardware.
 - Compass, tilt, cursor coordinates/elevation/slope, scale bar.
 - Security headers (CSP etc.) in `vercel.json`; 0 CSP violations; `npm audit`: 0 vulnerabilities.
-- Unit tests: `npm test` (64), live API tests: `npm run test:live` (6).
+- Unit tests: `npm test` (72), live API tests: `npm run test:live` (6).
 
 ## Deployment state
 - Live (https://mountain-map.vercel.app) is at commit `ea87383` (deployed 2026-11-19 with `vercel deploy --prod`). Verified on the live site: security headers present, 0 CSP violations, all tiles 200, Tour du Mont Blanc loads in ~6 s, 21/21 UI checks pass.
@@ -32,6 +33,8 @@ Updated: 2026-12-03
 - Sun: time zone is the browser's (wrong local times when looking at other continents); satellite photos have baked-in shadows; terrain shadows have some blocky edges. Winter/avalanche use (sun warming slopes, slope steepness) discussed but not decided.
 - Snapped stretches cannot be switched to straight after drawing (delete the click and redraw).
 - Stand here: search results, hut clicks etc. do nothing while standing (the lock cancels their flights); Esc first.
+- Stand here: while finer tiles load, the eye follows the coarse rendered ground (seen 140 m too high for ~10 s in headless). Holds up to ~500 imagery textures at High detail (GPU memory).
+- Render on demand: anything new that changes the scene outside entities/camera/clock must call `scene.requestRender()`, or it shows only on the next interaction.
 - Bivy: slope is averaged over ~20 m (terrain mesh resolution), body-scale unevenness is invisible; wind cover uses terrain within 300 m only, so wide valley floors read as exposed; all wind directions weighted equally until a wind simulator exists. Rating limits are judgement calls (see [[Data-sources]]).
 
 ## TODO (decisions needed from the user in bold)

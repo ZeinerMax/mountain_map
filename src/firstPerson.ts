@@ -15,6 +15,18 @@ export function facing(now: Date, day: Date, lat: number, lon: number): { headin
 }
 
 const EYE_M = 2; // above the rendered ground (rendered terrain can sit a bit above the sampled height)
+/**
+ * Tile cache while standing. Cesium frees cached tiles that are out of view once the cache holds more than
+ * globe.tileCacheSize (1000 on the map). A full turn at eye level needs more tiles than that at High detail,
+ * so what was behind you was freed and reloaded on every turn. Raised only while standing; the map's own
+ * limit comes back on exit (Cesium then trims the cache).
+ */
+export const STAND_TILE_CACHE = 4000;
+/** Measured 2026-12-07: a full turn at High detail (1280x800) holds ~2060 tiles and ~500 imagery textures (up to
+ *  ~1.4 MB GPU memory each). Devices reporting <= 4 GB RAM (navigator.deviceMemory, Chrome only) get a smaller cap. */
+export function standTileCache(deviceMemoryGb?: number): number {
+  return deviceMemoryGb !== undefined && deviceMemoryGb <= 4 ? 2500 : STAND_TILE_CACHE;
+}
 const DEFAULT_FOV = Math.PI / 3;
 const FOV_MIN = Cesium.Math.toRadians(8), FOV_MAX = Cesium.Math.toRadians(100);
 
@@ -65,9 +77,13 @@ export function createFirstPerson(viewer: Cesium.Viewer, onChange: (active: bool
   });
   let flying = false;
 
+  let savedCache: number | undefined;
   function enter(spot: { lon: number; lat: number; ground: number }, dir: { heading: number; pitch: number }) {
     if (!active) {
       saved = { position: cam.positionWC.clone(), heading: cam.heading, pitch: cam.pitch, roll: cam.roll, fov: frustum.fov ?? DEFAULT_FOV };
+      const globe = viewer.scene.globe;
+      savedCache = globe.tileCacheSize;
+      globe.tileCacheSize = Math.max(savedCache, standTileCache((navigator as { deviceMemory?: number }).deviceMemory));
     }
     active = true;
     ssc.enableInputs = false;
@@ -118,6 +134,7 @@ export function createFirstPerson(viewer: Cesium.Viewer, onChange: (active: bool
     handler?.destroy();
     handler = undefined;
     ssc.enableInputs = true;
+    if (savedCache !== undefined) { viewer.scene.globe.tileCacheSize = savedCache; savedCache = undefined; }
     if (saved) {
       frustum.fov = saved.fov;
       cam.flyTo({ destination: saved.position, orientation: { heading: saved.heading, pitch: saved.pitch, roll: saved.roll }, duration: 1.5 });

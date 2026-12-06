@@ -245,16 +245,20 @@ export class RouteManager {
       );
     });
   }
+  /** Marker on the map for the point hovered in the elevation profile: one entity, moved (not re-created) per mouse move. */
   private setHover(p: ProfilePt | null) {
-    if (this.hover) { this.viewer.entities.remove(this.hover); this.hover = undefined; }
-    if (!p) return;
-    this.hover = this.viewer.entities.add({
-      position: Cesium.Cartesian3.fromDegrees(p.lon, p.lat),
-      point: {
-        pixelSize: 14, color: Cesium.Color.fromCssColorString('#00e5ff'), outlineColor: Cesium.Color.BLACK, outlineWidth: 2,
-        heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
-    });
+    if (!p) { if (this.hover) this.hover.show = false; return; }
+    const pos = Cesium.Cartesian3.fromDegrees(p.lon, p.lat);
+    if (!this.hover) {
+      this.hover = this.viewer.entities.add({
+        position: pos,
+        point: {
+          pixelSize: 14, color: Cesium.Color.fromCssColorString('#00e5ff'), outlineColor: Cesium.Color.BLACK, outlineWidth: 2,
+          heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      });
+    } else this.hover.position = new Cesium.ConstantPositionProperty(pos);
+    this.hover.show = true;
   }
 
   /* ---------- UI ---------- */

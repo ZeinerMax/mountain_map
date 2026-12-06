@@ -99,6 +99,17 @@ Back: [[Mountain-map-index]]
 - **Check (3 Dec, live terrain):** Eiger summit: 25° Bad, wind 11 % Bad, sun Good. Lauterbrunnen valley side: 11° Poor, wind 37 % Poor, sun Bad (gone at 13:08). Kleine Scheidegg: 13° Poor, 46 % Poor, sun Bad. 15 new unit tests (64 total). Commit `0b741b2`.
 - **Known:** in wide valleys the walls are often beyond 300 m, so the floor reads as exposed (true for cross winds, harsh along the valley); the planned wind simulator should handle this.
 
+### 2026-12-07: smoother rendering, "Stand here" keeps what it loaded
+- **Stand here reloading (cause measured):** Cesium frees out-of-view tiles once the cache passes `globe.tileCacheSize` (1000). A full turn at eye level needs ~800 tiles at Medium but ~2060 at High (1280x800), so at High everything behind you was freed. Measured (headless Chrome, live tiles, Kleine Scheidegg, 360° in 30° steps twice): second turn re-downloaded **1050** tiles before, **0** after. **Fix:** while standing the cache limit is 4000 (2500 on devices reporting <= 4 GB RAM), restored to 1000 on exit (cache trimmed to ~270-320 tiles). Trade-off: a High-detail panorama holds ~500 imagery textures (up to ~1.4 MB GPU each) while standing.
+- **Render on demand** (`src/renderOnDemand.ts`): Cesium redrew the whole scene every animation frame even when nothing moved. Now `requestRenderMode` with triggers Cesium does not provide itself (checked in its source): entity added/removed/changed (+1 s tail for asynchronously built clamped lines), data sources still building (`clockViewModel.canAnimate` false), any page input. Measured: idle frames in 2.5 s 0 (before: continuous); opacity slider, Sun slider, a route added from code all still render; route line shown.
+- **Scale bar:** trailing update added, otherwise the last camera move could leave it stale now that frames stop.
+- **Sun time step** (what Play does every 70 ms): skyline chart caches the day's sun path (was 144 sun/skyline evaluations per redraw) and skips drawing while hidden; the 3D sun ball and its 40 ray dots are moved in place instead of re-created. Measured median 3.47 -> **1.64 ms** JS per step (7x100 steps).
+- **Smaller:** compass touches the DOM only when its values change (was every frame); profile hover marker reused instead of re-created per mouse move (0.63 -> 0.55 ms per move).
+- **Bug found while writing:** updating a point's position by writing into its own position object is ignored by Cesium's setter (same reference); fixed before shipping by using a new vector.
+- **Checked, not changed:** "Stand here" lock still holds (0 m horizontal drift after a fake flyTo). Pre-existing, identical in the old build: while finer tiles load the eye follows coarse terrain (e.g. 2223 m before settling at 2084 m, true ground 2082 m); the entry flight reported -25 km camera height mid-flight in headless (not investigated).
+- **Tests:** 8 new (6 render-on-demand with a fake viewer, 2 stand cache size); 72 pass.
+- **Not verified:** frame rate/smoothness on a real GPU (headless software rendering only measures frames and JS time).
+
 ## Lessons
 - Public OSM-related servers are unreliable: always cache, retry, fall back, and show errors.
 - Test in a real browser: several bugs only appeared there.
