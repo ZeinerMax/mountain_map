@@ -209,24 +209,25 @@ body.fp #search, body.fp #panel, body.fp #rail, body.fp #profile, body.fp #hutDe
   body.drawer-open #search { left: calc(var(--gap) * 4 + var(--rail) + var(--drawer)); right: calc(var(--gap) * 2 + 72px); width: auto; min-width: 0; transform: none; }
 }
 @media (max-width: 700px) {
-  :root { --gap: 10px; }
+  /* Stack from the bottom: tab bar, then the map credits (must stay visible, up to two lines here), then sheets. */
+  :root { --gap: 10px; --credits-bottom: calc(var(--gap) + 66px + env(safe-area-inset-bottom)); --sheet-bottom: calc(var(--credits-bottom) + 56px); } /* credits block measured 51 px tall at 360-390 px */
   /* rail becomes a bottom tab bar, the drawer a sheet above it */
   #rail { top: auto; bottom: calc(var(--gap) + env(safe-area-inset-bottom)); left: var(--gap); right: var(--gap); width: auto; flex-direction: row; padding: 4px; }
   #rail .mark { display: none; }
   .tool { flex: 1; }
   .tool[aria-expanded=true]::before { left: 30%; right: 30%; top: auto; bottom: -4px; width: auto; height: 3px; border-radius: 2px 2px 0 0;
     background: linear-gradient(90deg, var(--blaze) 0 33%, #fff 33% 67%, var(--blaze) 67%); }
-  #panel { top: auto; left: var(--gap); right: var(--gap); width: auto; bottom: calc(var(--gap) * 2 + 84px + env(safe-area-inset-bottom)); max-height: 52%; }
+  #panel { top: auto; left: var(--gap); right: var(--gap); width: auto; bottom: var(--sheet-bottom); max-height: 52%; }
   #search { left: var(--gap); right: calc(var(--gap) * 2 + 56px); width: auto; min-width: 0; transform: none; }
   body.drawer-open #search { left: var(--gap); right: calc(var(--gap) * 2 + 56px); }
   #compass { width: 56px; padding: 6px 4px; }
   #compass svg#compassSvg { width: 40px; height: 40px; }
   #compass .tilt { display: none; }
-  #hutDetails { top: auto; left: var(--gap); right: var(--gap); width: auto; bottom: calc(var(--gap) * 2 + 84px); max-height: 45%; }
-  #profile, body.drawer-open #profile { left: var(--gap); right: var(--gap); bottom: calc(var(--gap) * 2 + 84px); height: 130px; }
+  #hutDetails { top: auto; left: var(--gap); right: var(--gap); width: auto; bottom: var(--sheet-bottom); max-height: 45%; }
+  #profile, body.drawer-open #profile { left: var(--gap); right: var(--gap); bottom: var(--sheet-bottom); height: 130px; }
   body.drawer-open #profile, body.drawer-open #hutDetails { display: none; }
   #infobar { display: none; }
-  .cesium-viewer-bottom { bottom: calc(var(--gap) + 66px + env(safe-area-inset-bottom)) !important; }
+  .cesium-viewer-bottom { bottom: var(--credits-bottom) !important; }
   #fpBar span { display: none; }
   #fpSun { bottom: 40px; }
 }

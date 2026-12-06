@@ -87,7 +87,7 @@ Back: [[Mountain-map-index]]
 - **Look:** granite glass panels, one accent (trail-blaze red), a red-white-red waymark stripe beside the active tool. Barlow + Barlow Semi Condensed from `@fontsource` (self-hosted, so the CSP `font-src 'self'` covers it).
 - **Kept:** every element id the code uses. Canvas charts read `--fg`, `--fg2`, `--accent`, `--accent-fill`, `--grid`; `--fg2` must stay 6-digit hex because the skyline chart appends an alpha.
 - **Check:** screenshots (headless Chrome, production build) at 1440 px light/dark and 390 px. Found and fixed: search icon behind the input, credits hidden behind the phone tab bar. Commit `df69d91`.
-- **Known:** on phones an open drawer partly covers the credit bar.
+- **Fixed 2026-12-06:** on phones an open drawer partly covered the credit bar. Sheets now sit above the credits (`--credits-bottom`, `--sheet-bottom` in `style.css`); the credits block measured 51 px tall at 360-390 px, no overlap at either width.
 
 ### 2026-12-03: Bivy tool (rate a spot for a night out)
 - **New:** "Bivy" tool rates the picked spot for a bivouac without a tent: Ground, Wind cover, Sunset and sunrise, each with a 4-step meter, the measured value and a one-line explanation. Shares "Pick spot" with the Sun tool (one picking state, `data-pick-spot` buttons) and has its own "Stand here". `src/bivouac.ts` (pure scoring), `src/bivyPanel.ts` (panel); `sun.ts` now keeps the raw terrain rays and a fine ring of samples and publishes the spot via `onSpot()`.

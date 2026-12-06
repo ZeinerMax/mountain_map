@@ -32,7 +32,6 @@ Updated: 2026-12-03
 - Sun: time zone is the browser's (wrong local times when looking at other continents); satellite photos have baked-in shadows; terrain shadows have some blocky edges. Winter/avalanche use (sun warming slopes, slope steepness) discussed but not decided.
 - Snapped stretches cannot be switched to straight after drawing (delete the click and redraw).
 - Stand here: search results, hut clicks etc. do nothing while standing (the lock cancels their flights); Esc first.
-- Phones: an open drawer partly covers the credit bar.
 - Bivy: slope is averaged over ~20 m (terrain mesh resolution), body-scale unevenness is invisible; wind cover uses terrain within 300 m only, so wide valley floors read as exposed; all wind directions weighted equally until a wind simulator exists. Rating limits are judgement calls (see [[Data-sources]]).
 
 ## TODO (decisions needed from the user in bold)

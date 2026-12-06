@@ -207,7 +207,7 @@ Notes for resuming: `obsidian/`, `CLAUDE.md`.
 
 ### 2026-12-02 (later): calmer UI
 - **New:** tool rail (Map, Routes, Sun, Bivy, Huts) with one drawer at a time, bottom tab bar on phones; only applicable route actions shown; switches instead of checkboxes; plainer copy; compass shows a bearing. Granite glass panels, one trail-blaze red accent, Barlow type (self-hosted via `@fontsource`).
-- **Check:** screenshots at 1440 px (light/dark) and 390 px. Known: on phones an open drawer partly covers the credit bar.
+- **Check:** screenshots at 1440 px (light/dark) and 390 px. On phones an open drawer partly covered the credit bar; fixed 2026-12-06 (measured: no overlap at 360 and 390 px).
 
 ### 2026-12-03: Bivy tool
 - **New:** rates the picked spot for a bivouac without a tent: **Ground** (plane-fit slope over ~20 m; <=5° Good, <=10° Okay, <=20° Poor, above Bad; drop-off warning), **Wind cover** (Winstral maximum upwind slope per direction within 300 m, sheltered when >= 5°; takes per-direction weights for a future wind simulator), **Sunset and sunrise** (skyline height towards the setting/rising sun and minutes of sun lost or gained).
