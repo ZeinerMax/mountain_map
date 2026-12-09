@@ -18,7 +18,6 @@ import { WMT_API, fetchWmtRoute } from './wmt';
  */
 const WMT_URL = `${WMT_API}/list/search`;
 
-type Kind = Hut['kind'];
 interface Suggestion {
   group: 'Coordinates' | 'Peaks' | 'Huts & bivouacs' | 'Routes';
   title: string; sub: string;
