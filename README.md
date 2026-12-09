@@ -1,5 +1,7 @@
 # mountain_map
 
+[![CI](https://github.com/ZeinerMax/mountain_map/actions/workflows/ci.yml/badge.svg)](https://github.com/ZeinerMax/mountain_map/actions/workflows/ci.yml)
+
 **Live:** https://mountain-map.vercel.app · **Repo:** https://github.com/ZeinerMax/mountain_map
 
 3D hiking/mountaineering map: MapTiler Terrain 3D (Cesium quantized mesh) + Tracestrack Topo overlay (OSM-based, tourist paths).
@@ -21,9 +23,10 @@ npm install
 npm run dev              # http://localhost:5173
 npm run build            # type-check + production build -> dist/
 npm run preview          # serve dist/ with the production security headers
-npm test                 # unit tests (Vitest)
-npm run test:live        # tests against the real Waymarked Trails API
+npm test                 # unit tests (Vitest), no keys or network needed
+npm run test:live        # tests against the real Waymarked Trails and BRouter APIs
 ```
+Every push to `main` runs the type check, the unit tests and a production build on GitHub Actions (`.github/workflows/ci.yml`).
 Keys go in `.env` (git-ignored): `VITE_MAPTILER_KEY` (https://cloud.maptiler.com/account/keys/) and `VITE_TRACESTRACK_KEY` (Tracestrack console). `VITE_*` values end up in the client bundle: restrict keys by origin in the provider consoles. Without keys the app starts and shows a red banner.
 
 ## Stack (decision)
@@ -85,10 +88,13 @@ Also: `vercel.json` (security headers incl. Content-Security-Policy, cache heade
 Verified by running: MapTiler terrain+satellite and Tracestrack tile requests return 200 with real keys; Web-Mercator tiling scheme set for both imagery layers (was missing). Not yet seen in a browser. Also: `npm run build` passes (tsc + vite); dev server serves index, `/src/main.ts` and Cesium workers/widgets with HTTP 200.
 
 ## Open issues / next steps
-1. Restrict both API keys to the Vercel domain and `localhost` (MapTiler / Tracestrack consoles); 2FA on Vercel.
-2. Verify Tracestrack docs/terms and the exact style name.
-3. More regions for the search index.
-4. Optional: let users choose a route's alternatives (Waymarked Trails `appendices`).
+1. Wind data for the Bivy wind rating: per-direction weights plug into `assessWind(shelter, weights)` in `src/bivouac.ts`.
+2. Try "Stand here" and the on-demand rendering on real hardware (measured only in headless Chrome so far).
+3. Verify Tracestrack docs/terms and the exact style name.
+4. More regions for the search index.
+5. Optional: let users choose a route's alternatives (Waymarked Trails `appendices`).
+
+Done: both API keys restricted to the Vercel domain and `localhost`, 2FA on Vercel (2026-11-19).
 
 Notes for resuming: `obsidian/`, `CLAUDE.md`.
 
