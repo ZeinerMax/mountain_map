@@ -18,7 +18,7 @@ Updated: 2026-12-03
 - Smoother rendering and "Stand here" keeps what it loaded (2026-12-07): second full turn at High detail 1050 -> 0 tile downloads; scene renders only on change; Sun time step 3.47 -> 1.64 ms. Measured headless; not yet felt on real hardware.
 - Compass, tilt, cursor coordinates/elevation/slope, scale bar.
 - Security headers (CSP etc.) in `vercel.json`; 0 CSP violations; `npm audit`: 0 vulnerabilities.
-- Unit tests: `npm test` (72), live API tests: `npm run test:live` (6).
+- Unit tests: `npm test` (89), live API tests: `npm run test:live` (6). CI (GitHub Actions) runs type check, unit tests and build on every push to `main`; first run green 2026-12-09.
 
 ## Deployment state
 - Live (https://mountain-map.vercel.app) is at commit `ea87383` (deployed 2026-11-19 with `vercel deploy --prod`). Verified on the live site: security headers present, 0 CSP violations, all tiles 200, Tour du Mont Blanc loads in ~6 s, 21/21 UI checks pass.

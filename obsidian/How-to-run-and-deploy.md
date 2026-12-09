@@ -9,15 +9,16 @@ npm run dev                 # http://localhost:5173
 npm run build               # type-check + production build
 npm run preview             # serve dist/ with the production security headers (localhost:4173)
 npm test                    # unit tests (Vitest)
-npm run test:live           # tests against the real Waymarked Trails API
+npm run test:live           # tests against the real Waymarked Trails and BRouter APIs
 ```
+CI: GitHub Actions (`.github/workflows/ci.yml`) runs type check, `npm test` and `vite build` on every push to `main`. Check with `gh run list`. CI does not deploy.
 Keys (never commit): `VITE_MAPTILER_KEY`, `VITE_TRACESTRACK_KEY` in `.env`. Put only the key itself, not a full URL.
 
 ## Deploy (Vercel)
 ```
 vercel deploy --prod --yes   # from the project folder; project "mountain-map"
 ```
-Needs `vercel login` once (device-code flow opens the browser). Env vars are already set as production config. Alias: https://mountain-map.vercel.app. The repo is not linked to Vercel, so every release needs this command.
+Needs `vercel login` once (device-code flow opens the browser). Env vars are already set as production config. Alias: https://mountain-map.vercel.app. The repo is not linked to Vercel, so every release needs this command: pushing to GitHub does **not** update the live site.
 
 ## Rebuild the search index
 ```

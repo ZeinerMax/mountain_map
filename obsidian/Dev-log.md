@@ -110,6 +110,12 @@ Back: [[Mountain-map-index]]
 - **Tests:** 8 new (6 render-on-demand with a fake viewer, 2 stand cache size); 72 pass.
 - **Not verified:** frame rate/smoothness on a real GPU (headless software rendering only measures frames and JS time).
 
+### 2026-12-09: review, CI, tests
+- **Stricter compiler:** `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch` in `tsconfig.json`; the only finding was an unused type in `search.ts`.
+- **Bug: route profile sampling.** `densify()` promised ~1200 samples but added at least one per vertex: a 160 km route with a vertex every 4 m gave 40,000 samples and terrain lookups. Now samples at even steps along the line, always ending on the last vertex. (Vertex elevations for GPX export are still sampled per vertex, on purpose.)
+- **CI:** `.github/workflows/ci.yml` (Node 24): `npm ci`, type check, `npm test`, `vite build` on push to `main` and pull requests. No keys needed. Badge in the README.
+- **New tests:** `tests/geo.test.ts` (9: distances, densify incl. the 40,000-vertex case, ascent/descent hysteresis, km format), `tests/poi.test.ts` (8: accent folding, ranking, peak/hut limits, OSM ids, load once + retry). 89 unit tests total.
+
 ## Lessons
 - Public OSM-related servers are unreliable: always cache, retry, fall back, and show errors.
 - Test in a real browser: several bugs only appeared there.
